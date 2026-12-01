@@ -138,10 +138,12 @@ if (cmd === "fetch") {
     out.push("ns.ROAD_GRID = {");
     for (const c of only) {
         const dir = `${CACHE}/${CONTINENTS[c].folder}`;
-        const tiles = readdirSync(dir).filter((n) => n.endsWith(".mask")).map((n) => {
+        const tiles = (existsSync(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith(".mask")).map((n) => {
             const m = n.match(/^(\d+)_(\d+)\.mask$/);
             return { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) };
-        });
+        }).filter((t) => t.data.some((v) => v)); // only tiles with a road: outside the box, none (and far-off islands
+                                                  // of the developers' don't stretch it)
+        if (tiles.length === 0) continue; // nothing fetched yet (the build works on what has been, so far)
         const minX = Math.min(...tiles.map((t) => t.x)), minY = Math.min(...tiles.map((t) => t.y));
         const maxX = Math.max(...tiles.map((t) => t.x)), maxY = Math.max(...tiles.map((t) => t.y));
         const W = (maxX - minX + 1) * 16, H = (maxY - minY + 1) * 16, side = 16 * PX;

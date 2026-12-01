@@ -11,6 +11,10 @@
 - New: boats and zeppelins (the old ports' and Forever's new ones), from the client's own tables; the route takes
   them to change continent or go along a coast, the average wait at the dock included; the other faction's too
   when nothing else gets there (a rogue slips aboard far more easily).
+- New: on foot near the start and the goal, walks go round mountains, cliffs and the open sea and, with "Follow
+  roads" (Options), along the roads, from the game's own terrain; the arrow and the map follow the way.
+- New: flights drawn the way they really fly; the Options drop-down (follow roads, avoid mountains, smart zoom,
+  TomTom's arrow).
 - New: `NavegaoAPI` for other addons.
 - New: Navegao's window (`/navegao`): its own map on top and the route under it (what to do now, the time left, the
   legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles at any

@@ -32,6 +32,15 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   pin, corpse), each a layer with an `available()` check; the "Show" drop-down. Pins are cached 3 s per continent.
 - `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
   1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
+- `Modules/Travel/Terrain.lua` the ground as a grid of the terrain's chunks (33.3 yards): `Data/Forever/Steep.lua`
+  (too steep to cross) and `RoadGrid.lua` (roads), one bit a chunk, base64 rows. The planner floods it (binary heap)
+  2500 yards round the start and the goal: walks there go round mountains and the sea and, with "Follow roads", along
+  roads, carrying `leg.path`; no way over the ground → planned again over straight lines.
+- `Data/Forever/Steep.lua` and `RoadGrid.lua` are **generated** by `node tools/terrain_slopes.mjs fetch|build` and
+  `node tools/terrain_roads.mjs fetch|build [--picture]` from the client's terrain (root and `_tex0` ADT files at
+  wago.tools, one a second, about an hour each; only a small mask per tile is kept, in `tools/local/terrain/`, so a
+  rebuild needs no new download). Road textures are matched by name (`ROAD_TEXTURES`); zones whose roads are plain
+  dirt (the Hinterlands, the Badlands...) have none yet.
 - `Data/Forever/Taxi.lua` is **generated** by `node tools/wago_taxi.mjs [--build X]` from the client's TaxiNodes,
   TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`), boats and zeppelins included (the paths between no
   two flight masters that stop at two docks or more; `TRANSPORT_KINDS` names the zeppelins and the Alliance's boats).

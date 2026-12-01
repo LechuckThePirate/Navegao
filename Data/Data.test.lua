@@ -56,6 +56,22 @@ describe("Data", function()
         assert.is_false(zep[4])
     end)
 
+    it("has the ground of both continents: where roads run and where it is too steep", function()
+        for _, c in ipairs({ 0, 1 }) do
+            assert.is_true(ns.TerrainKnown(c))
+            assert.is_not_nil(ns.ROAD_GRID[c])
+        end
+        -- the crossroads at Goldshire, in Elwynn (world -9460, 60): a road within a chunk or two
+        local gx, gy = ns.CellOf(-9460, 60)
+        local road = false
+        for dx = -2, 2 do for dy = -2, 2 do road = road or ns.IsRoadCell(0, gx + dx, gy + dy) end end
+        assert.is_true(road)
+        -- far out at sea, neither
+        gx, gy = ns.CellOf(-6000, 9000)
+        assert.is_false(ns.IsRoadCell(0, gx, gy))
+        assert.is_false(ns.IsSteepCell(0, gx, gy))
+    end)
+
     it("has the minimap tiles of both continents, by FileDataID", function()
         assert.are.equal(204493, ns.MINIMAP_TILES[0][32 * 100 + 48]) -- azeroth/map32_48, Elwynn
         assert.are.equal(208332, ns.MINIMAP_TILES[1][40 * 100 + 28]) -- kalimdor/map40_28, Orgrimmar

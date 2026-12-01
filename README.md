@@ -9,6 +9,9 @@ hearthstone included, through as many stops as you like, in the order you choose
 - **Boats and zeppelins.** Every boat and zeppelin of the client, between the old ports and the new ones, from its own
   tables: the route takes them to cross to the other continent or along a coast, waiting at the dock included.
 - **Hearthstone.** When it is off cooldown and your home is on the way, the route uses it.
+- **On foot, the ground.** Near where you start and where you go, walks go round mountains, cliffs and the open sea,
+  and, with "Follow roads" on, along the roads: both from the game's own terrain (its heights and the road textures
+  painted on it), so they are there for the whole world from the start.
 - **Several stops.** Add stops by Alt-clicking Navegao's map or the world map, with `/navegao add <x> <y> [name]`, with
   "Add where I stand", or from another addon. Move them up or down or take them out under the map.
 - **An arrow that follows the route**, not a straight line to the end: to the flight master, then from the landing on.
@@ -47,8 +50,7 @@ end
 
 ## Still to come
 
-The Deeprun Tram, roads and mountain passes (walking is a straight line today), timing the boats as the flights are
-timed, and a classic (world map) view for the map.
+The Deeprun Tram, the roads of the zones whose roads are plain dirt, and timing the boats as the flights are timed.
 
 ## License
 

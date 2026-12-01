@@ -101,10 +101,30 @@ async function fetchContinent(c) {
 // A continent's steep chunks as rows of bits, base64 (6 chunks a character), over the box of its tiles.
 function buildContinent(c) {
     const dir = `${CACHE}/${CONTINENTS[c].folder}_steep`;
-    const tiles = readdirSync(dir).filter((n) => n.endsWith(".steep")).map((n) => {
+    let tiles = (existsSync(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith(".steep")).map((n) => {
         const m = n.match(/^(\d+)_(\d+)\.steep$/);
         return { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) };
-    }).filter((t) => t.data.length === 256);
+    }).filter((t) => t.data.length === 256 && t.data.some((v) => v > STEEP_SHARE * 255)); // only tiles with steep
+    // ground: outside the box nothing is (and far-off islands of the developers' don't stretch it)
+    if (tiles.length === 0) return null; // nothing fetched yet (the build works on what has been, so far)
+    // islands of a few tiles far from the rest (the developers' own, in a corner of the map) are left out: they would
+    // only stretch the box. Tiles within 3 of each other are one group; groups under 20 tiles go.
+    const groupOf = new Map();
+    let groups = 0;
+    for (const t of tiles) {
+        if (groupOf.has(t)) continue;
+        const g = groups++, stack = [t];
+        groupOf.set(t, g);
+        while (stack.length) {
+            const a = stack.pop();
+            for (const b of tiles) {
+                if (!groupOf.has(b) && Math.abs(a.x - b.x) <= 3 && Math.abs(a.y - b.y) <= 3) { groupOf.set(b, g); stack.push(b); }
+            }
+        }
+    }
+    const sizes = new Array(groups).fill(0);
+    for (const g of groupOf.values()) sizes[g]++;
+    for (let i = tiles.length - 1; i >= 0; i--) if (sizes[groupOf.get(tiles[i])] < 20) tiles.splice(i, 1);
     const minX = Math.min(...tiles.map((t) => t.x)), minY = Math.min(...tiles.map((t) => t.y));
     const maxX = Math.max(...tiles.map((t) => t.x)), maxY = Math.max(...tiles.map((t) => t.y));
     const W = (maxX - minX + 1) * 16, H = (maxY - minY + 1) * 16;
@@ -149,6 +169,7 @@ if (cmd === "fetch") {
     out.push("ns.STEEP = {");
     for (const c of only) {
         const g = buildContinent(c);
+        if (!g) continue;
         out.push(`    [${c}] = { ${g.minX}, ${g.minY}, ${g.W}, ${g.H}, {`);
         for (const r of g.rows) out.push(`        "${r}",`);
         out.push("    } },");
