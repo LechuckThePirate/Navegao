@@ -379,14 +379,33 @@ function ns.Screen_Update()
     ns.Panel_Refresh()
 end
 
+-- Where the cursor is, in pixels from the map's center (right, up).
+local function cursorOffset()
+    local cx, cy = GetCursorPosition()
+    local s = screen.map:GetEffectiveScale()
+    local mx, my = screen.map:GetCenter()
+    return cx / s - mx, cy / s - my
+end
+
 -- Back to following the player.
 function ns.Screen_Center()
     follow = true
     ns.Screen_Update()
 end
 
-function ns.Screen_Zoom(steps)
+-- `atCursor`: the spot under the mouse stays under it (the wheel, when exploring). Following the player, the zoom
+-- keeps them in the middle; the buttons zoom on the middle too.
+function ns.Screen_Zoom(steps, atCursor)
+    local sx, sy, ax, ay
+    if atCursor and not follow then
+        sx, sy = cursorOffset()
+        ax, ay = ns.ViewToWorld(view, sx, sy)
+    end
     setScale(view.scale * (1.25 ^ steps))
+    if ax then
+        local nx, ny = ns.ViewToWorld(view, sx, sy)
+        view.x, view.y = view.x + ax - nx, view.y + ay - ny
+    end
     ns.Screen_Update()
 end
 
@@ -400,10 +419,7 @@ end
 
 -- The point under the cursor.
 local function cursorPoint()
-    local cx, cy = GetCursorPosition()
-    local s = screen.map:GetEffectiveScale()
-    local mx, my = screen.map:GetCenter()
-    return ns.FromAtlas(ns.ViewToWorld(view, cx / s - mx, cy / s - my))
+    return ns.FromAtlas(ns.ViewToWorld(view, cursorOffset()))
 end
 
 local function button(parent, text, w, onClick)
@@ -467,7 +483,7 @@ local function create()
     map.bg:SetColorTexture(BACKGROUND[1], BACKGROUND[2], BACKGROUND[3], 1)
     map:EnableMouse(true)
     map:EnableMouseWheel(true)
-    map:SetScript("OnMouseWheel", function(_, delta) ns.Screen_Zoom(delta) end)
+    map:SetScript("OnMouseWheel", function(_, delta) ns.Screen_Zoom(delta, true) end)
     map:SetScript("OnMouseDown", function(_, which)
         if which ~= "LeftButton" then return end
         if IsAltKeyDown and IsAltKeyDown() then

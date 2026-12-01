@@ -246,4 +246,38 @@ describe("Screen", function()
             assert.are.equal(1, s.player.arrow._set.SetRotation[1])
         end)
     end)
+
+    describe("zoom", function()
+        it("exploring, the wheel zooms on the spot under the mouse", function()
+            local s = open()
+            -- leave the player: drag a little
+            WowMock.cursor = { 100, 100 }
+            s.map._scripts.OnMouseDown(s.map, "LeftButton")
+            WowMock.cursor = { 110, 100 }
+            Elapse(0.05)
+            s.map._scripts.OnMouseUp(s.map, "LeftButton")
+            assert.is_false(ns.Screen_IsFollowing())
+            -- the mouse 120 px right and 60 px up of the map's center (the simulation puts every center at 100, 100)
+            WowMock.cursor = { 220, 160 }
+            local view = ns.Screen_View()
+            local bx, by = ns.ViewToWorld(view, 120, 60)
+            s.map._scripts.OnMouseWheel(s.map, 1)
+            local ax, ay = ns.ViewToWorld(view, 120, 60)
+            assert.near(bx, ax, 1e-6)
+            assert.near(by, ay, 1e-6)
+            s.map._scripts.OnMouseWheel(s.map, -2)
+            ax, ay = ns.ViewToWorld(view, 120, 60)
+            assert.near(bx, ax, 1e-6)
+            assert.near(by, ay, 1e-6)
+        end)
+
+        it("following, the wheel keeps the player in the middle", function()
+            local s = open()
+            WowMock.cursor = { 220, 160 }
+            s.map._scripts.OnMouseWheel(s.map, 1)
+            assert.is_true(ns.Screen_IsFollowing())
+            assert.are.equal(At(0.5, 0.5).x, ns.Screen_View().x)
+            assert.are.equal(At(0.5, 0.5).y, ns.Screen_View().y)
+        end)
+    end)
 end)
