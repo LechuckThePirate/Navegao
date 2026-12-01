@@ -326,7 +326,13 @@ local function drawRoute()
                     prev = p
                 end
             else
-                segment(at, leg.to, leg.kind)
+                -- a walk over the ground goes through its path's points (the ones still ahead)
+                local prev = at
+                for k = (leg.along or 1), #(leg.path or {}) do
+                    segment(prev, leg.path[k], leg.kind)
+                    prev = leg.path[k]
+                end
+                segment(prev, leg.to, leg.kind)
             end
             at = leg.to
         end
@@ -721,6 +727,8 @@ local function create()
     close:SetScript("OnClick", function() ns.Screen_Toggle() end)
     title.show = button(title, L["Show"] .. " v", 80, function(self) ns.Layers_Menu(self) end)
     title.show:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    title.options = button(title, L["Options"] .. " v", 80, function(self) ns.Options_Menu(self) end)
+    title.options:SetPoint("RIGHT", title.show, "LEFT", -2, 0)
     screen.title = title
 
     -- the route, at the bottom (its height follows its content); the map fills what is left

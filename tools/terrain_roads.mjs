@@ -1,0 +1,178 @@
+// Generates Data/<Flavor>/RoadGrid.lua: where roads run, from where the client paints road textures on the terrain.
+// The game has no road data an addon can read; its terrain (the split ADT "_tex0" files) says, chunk by chunk (33.3
+// yards), which textures are painted and how strongly (64 x 64 alpha cells). Textures whose name says road
+// (ROAD_TEXTURES) make a mask, and the chunks the mask runs through are the road chunks (the grid the planner walks). Node 18+.
+//
+//   node tools/terrain_roads.mjs fetch [--continent 0|1]    downloads each tile's _tex0.adt from wago.tools (one a
+//                                                            second), keeps only its road mask, deletes the file;
+//                                                            resumes where it stopped (tools/local/terrain/)
+//   node tools/terrain_roads.mjs build [--picture]           Data/Forever/RoadGrid.lua from the masks (and a picture
+//                                                            of the roads per continent, tools/local/terrain/roads_<c>.png)
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { parseTex0 } from "./terrain_adt.mjs";
+
+const BUILD = "1.60.1.71139";
+const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimdor", wdt: 782779 } };
+const CACHE = "tools/local/terrain";
+const TILE = 1600 / 3;
+const PX = 8;          // mask pixels a chunk side: 4.2 yards a pixel, 128 a tile side
+const THRESHOLD = 110; // alpha (0-255) a road texture needs to count
+const ROAD_TEXTURES = /cobblestone(base|2)?_s|road/;
+const DELAY_MS = 1000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(CACHE, { recursive: true });
+
+async function download(fdid) {
+    for (let attempt = 1; ; attempt++) {
+        const res = await fetch(`https://wago.tools/api/casc/${fdid}?version=${BUILD}`, { headers: { "User-Agent": "Navegao data generator" } });
+        if (res.ok) return Buffer.from(await res.arrayBuffer());
+        if (res.status === 404) return null;
+        if (attempt >= 4) throw new Error(`file ${fdid}: ${res.status}`);
+        await sleep(DELAY_MS * 5 * attempt);
+    }
+}
+
+// The tiles of a continent and their _tex0 files, from its WDT (MAID: 64 x 64 entries of 8 FileDataIDs, the 4th
+// being the tex0 file).
+async function tilesOf(c) {
+    const file = `${CACHE}/${CONTINENTS[c].folder}.wdt`;
+    if (!existsSync(file)) writeFileSync(file, await download(CONTINENTS[c].wdt));
+    const buf = readFileSync(file);
+    const out = [];
+    for (let p = 0; p + 8 <= buf.length;) {
+        const id = buf.toString("ascii", p, p + 4).split("").reverse().join("");
+        const size = buf.readUInt32LE(p + 4);
+        if (id === "MAID") {
+            for (let i = 0; i < 4096; i++) {
+                const tex0 = buf.readUInt32LE(p + 8 + i * 32 + 12);
+                if (tex0) out.push({ x: i % 64, y: Math.floor(i / 64), tex0 });
+            }
+        }
+        p += 8 + size;
+    }
+    return out;
+}
+
+// Texture names, by FileDataID: looked up at wago.tools as new ones turn up, kept in a file.
+const NAMES_FILE = `${CACHE}/texture_names.json`;
+const names = existsSync(NAMES_FILE) ? JSON.parse(readFileSync(NAMES_FILE, "utf8")) : {};
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, "&");
+async function nameOf(fdid) {
+    if (names[fdid] !== undefined) return names[fdid];
+    const res = await fetch(`https://wago.tools/files?search=${fdid}`, { headers: { "User-Agent": "Navegao data generator" } });
+    const m = (await res.text()).match(/data-page="([^"]*)"/);
+    let name = "";
+    if (m) {
+        const hit = (JSON.parse(decode(m[1])).props.files.data || []).find((f) => String(f.fdid) === String(fdid));
+        if (hit) name = hit.filename;
+    }
+    names[fdid] = name;
+    writeFileSync(NAMES_FILE, JSON.stringify(names));
+    await sleep(DELAY_MS);
+    return name;
+}
+
+// A tile's road mask: (16 * PX)^2 bytes, 1 where a road texture is painted strongly enough.
+async function maskOf(buf) {
+    const tex = parseTex0(buf);
+    const side = 16 * PX, B = 64 / PX;
+    const mask = new Uint8Array(side * side);
+    const isRoad = [];
+    for (let k = 0; k < tex.textures.length; k++) isRoad[k] = ROAD_TEXTURES.test(await nameOf(tex.textures[k]));
+    tex.chunks.forEach((ch, i) => {
+        const row = Math.floor(i / 16), col = i % 16;
+        ch.layers.forEach((l, li) => {
+            if (!isRoad[l.tex]) return;
+            for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) {
+                let a = 255;
+                if (li > 0) {
+                    a = 0;
+                    if (l.alpha) for (let dy = 0; dy < B; dy++) for (let dx = 0; dx < B; dx++) a += l.alpha[(py * B + dy) * 64 + px * B + dx];
+                    a /= B * B;
+                }
+                if (a > THRESHOLD) mask[(row * PX + py) * side + col * PX + px] = 1;
+            }
+        });
+    });
+    return mask;
+}
+
+async function fetchContinent(c) {
+    const dir = `${CACHE}/${CONTINENTS[c].folder}`;
+    mkdirSync(dir, { recursive: true });
+    const tiles = await tilesOf(c);
+    let done = 0;
+    for (const t of tiles) {
+        const out = `${dir}/${t.x}_${t.y}.mask`;
+        done++;
+        if (existsSync(out)) continue;
+        const buf = await download(t.tex0);
+        await sleep(DELAY_MS);
+        const mask = buf ? await maskOf(buf) : new Uint8Array(0);
+        writeFileSync(out, mask);
+        let roads = 0;
+        for (const v of mask) roads += v;
+        console.log(`${CONTINENTS[c].folder} ${done}/${tiles.length} ${t.x}_${t.y} ${roads} road px`);
+    }
+}
+
+const cmd = process.argv[2];
+const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : [0, 1];
+if (cmd === "fetch") {
+    for (const c of only) await fetchContinent(c);
+    console.log("fetched");
+} else if (cmd === "build") {
+    // the chunks (33.3 yards) a road runs through: at least ROAD_PIXELS of the chunk's mask pixels, as rows of bits in
+    // base64 over the box of the continent's tiles (the format of Steep.lua); and a picture of the roads as lines
+    const ROAD_PIXELS = 3;
+    const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const picture = process.argv.includes("--picture");
+    const { buildNetwork } = picture ? await import("./terrain_network.mjs") : {};
+    const out = [];
+    out.push(`-- Generated by tools/terrain_roads.mjs from where the client (build ${BUILD}) paints road textures on its terrain.`);
+    out.push("-- Never hand-edit: regenerate.");
+    out.push("local _, ns = ...");
+    out.push("");
+    out.push("-- [continent] = { tileX, tileY (the box's first tile), w, h (chunks), rows (base64, 6 chunks a character, bit 1 =");
+    out.push("-- the first of them; a chunk is 33.3 yards, a road runs through it where its bit is set) }");
+    out.push("ns.ROAD_GRID = {");
+    for (const c of only) {
+        const dir = `${CACHE}/${CONTINENTS[c].folder}`;
+        const tiles = readdirSync(dir).filter((n) => n.endsWith(".mask")).map((n) => {
+            const m = n.match(/^(\d+)_(\d+)\.mask$/);
+            return { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) };
+        });
+        const minX = Math.min(...tiles.map((t) => t.x)), minY = Math.min(...tiles.map((t) => t.y));
+        const maxX = Math.max(...tiles.map((t) => t.x)), maxY = Math.max(...tiles.map((t) => t.y));
+        const W = (maxX - minX + 1) * 16, H = (maxY - minY + 1) * 16, side = 16 * PX;
+        const grid = new Uint8Array(W * H);
+        let roads = 0;
+        for (const t of tiles) {
+            if (t.data.length !== side * side) continue;
+            for (let row = 0; row < 16; row++) for (let col = 0; col < 16; col++) {
+                let n = 0;
+                for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) n += t.data[(row * PX + py) * side + col * PX + px];
+                if (n >= ROAD_PIXELS) { grid[((t.y - minY) * 16 + row) * W + (t.x - minX) * 16 + col] = 1; roads++; }
+            }
+        }
+        out.push(`    [${c}] = { ${minX}, ${minY}, ${W}, ${H}, {`);
+        for (let y = 0; y < H; y++) {
+            let r = "";
+            for (let x = 0; x < W; x += 6) {
+                let v = 0;
+                for (let k = 0; k < 6; k++) if (x + k < W && grid[y * W + x + k]) v |= 1 << k;
+                r += B64[v];
+            }
+            out.push(`        "${r}",`);
+        }
+        out.push("    } },");
+        console.log(`continent ${c}: ${W} x ${H} chunks, ${roads} with a road`);
+        if (picture) buildNetwork(c, dir, PX, `${CACHE}/roads_${c}`);
+    }
+    out.push("}");
+    out.push("");
+    writeFileSync("Data/Forever/RoadGrid.lua", out.join("\n"));
+    console.log("Data/Forever/RoadGrid.lua written");
+} else {
+    console.log("usage: node tools/terrain_roads.mjs fetch|build [--continent 0|1]");
+}

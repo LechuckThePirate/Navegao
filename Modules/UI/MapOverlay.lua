@@ -104,7 +104,13 @@ function ns.Map_Refresh()
                     prev = p
                 end
             else
-                segment(at, leg.to, leg.kind)
+                -- a walk over the ground goes through its path's points (the ones still ahead)
+                local prev = at
+                for k = (leg.along or 1), #(leg.path or {}) do
+                    segment(prev, leg.path[k], leg.kind)
+                    prev = leg.path[k]
+                end
+                segment(prev, leg.to, leg.kind)
             end
             at = leg.to
         end

@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The fastest way from one point to another, as a list of legs:
---   { kind = "walk", to = point }                        on foot or mounted, straight to the point
+--   { kind = "walk", to = point, path }                  on foot or mounted, through path's points if any
 --   { kind = "fly", from = nodeID, toNode = nodeID, to = point, hops }   a flight, from the master the walk before ended at
 --   { kind = "boat" | "zeppelin", to = point, transport }  a boat or zeppelin, from the dock the walk before ended at
 --   { kind = "hearth", to = point }                       the hearthstone
@@ -38,12 +38,45 @@ local function walkable(a, b, fixed)
     return known
 end
 
+-- On foot near the start and the goal, the ground (Terrain.lua) is flooded FLOOD_REACH yards round each: the walks
+-- from the start and into the goal go round mountains (and along roads, with "Follow roads"), and carry their way
+-- (leg.path). Farther, and between the places in between (masters, docks, home), a walk is a straight line, DETOUR
+-- times as long when the ground says it crosses something it can't. With no way at all over the ground (a cliff with a
+-- lift, say), the plan is made again over straight lines.
+local FLOOD_REACH = 2500
+local DETOUR = 1.4
+
+-- Whether the straight line between two points crosses ground the terrain says can't be crossed (sampled every half
+-- a chunk; the ends' own surroundings don't count).
+local function blockedLine(a, b)
+    if not (ns.TerrainKnown(a.c) and ns.Option("avoidMountains", true)) then return false end
+    local d = ns.Distance(a, b)
+    if not d then return false end
+    local step = ns.TERRAIN_CHUNK / 2
+    local n = math.floor(d / step)
+    for i = 3, n - 3 do
+        local t = i / n
+        local gx, gy = ns.CellOf(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        if ns.IsSteepCell(a.c, gx, gy) then return true end
+    end
+    return false
+end
+
+local plan
 -- opts: hearth = false to leave the hearthstone out (it was used earlier in the route).
 -- Returns legs, total seconds; nil when there is no way (different continents, no flight or hearth that bridges).
 function ns.Plan(from, to, opts)
     opts = opts or {}
     if not (from and to) then return nil end
+    local legs, seconds = plan(from, to, opts, true)
+    if not legs then legs, seconds = plan(from, to, opts, false) end
+    return legs, seconds
+end
+
+function plan(from, to, opts, useGround)
     local speed = ns.TravelSpeed()
+    local fromFlood = useGround and ns.TerrainFlood(from, FLOOD_REACH) or nil
+    local toFlood = useGround and ns.TerrainFlood(to, FLOOD_REACH) or nil
 
     local points = { from, to }
     local masters = {} -- index in points -> taxi node
@@ -71,8 +104,23 @@ function ns.Plan(from, to, opts)
         local pu = points[u]
         for v = 2, #points do
             if v ~= u then
-                local d = ns.Distance(pu, points[v])
-                if d and walkable(pu, points[v], u > 2 and v > 2) then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
+                local pv = points[v]
+                local d = ns.Distance(pu, pv)
+                if d and walkable(pu, pv, u > 2 and v > 2) then
+                    -- over the ground near the start or the goal; a straight line elsewhere
+                    local ground, flood
+                    if u == 1 and fromFlood and pv.c == fromFlood.c then
+                        ground, flood = ns.FloodCost(fromFlood, pv), "from"
+                    elseif v == 2 and toFlood and pu.c == toFlood.c then
+                        ground, flood = ns.FloodCost(toFlood, pu), "to"
+                    end
+                    if ground then
+                        list[#list + 1] = { v, ground / speed, { kind = "walk", flood = flood } }
+                    elseif d > FLOOD_REACH or not ((u == 1 and fromFlood) or (v == 2 and toFlood)) then
+                        local yards = (useGround and blockedLine(pu, pv)) and d * DETOUR or d
+                        list[#list + 1] = { v, yards / speed, { kind = "walk" } }
+                    end
+                end
             end
         end
         local mu = masters[u]
@@ -121,6 +169,16 @@ function ns.Plan(from, to, opts)
         for k, v in pairs(p[3]) do leg[k] = v end
         leg.to = points[at]
         leg.seconds = p[2]
+        -- the way over the ground: from the start's flood, or into the goal's (walked backwards)
+        if leg.flood == "from" then
+            leg.path = ns.FloodPath(fromFlood, points[at])
+        elseif leg.flood == "to" then
+            local back = ns.FloodPath(toFlood, points[p[1]]) or {}
+            local path = {}
+            for i = #back, 1, -1 do path[#path + 1] = back[i] end
+            leg.path = path
+        end
+        leg.flood = nil
         table.insert(legs, 1, leg)
         at = p[1]
     end

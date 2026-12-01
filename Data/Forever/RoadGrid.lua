@@ -1,0 +1,3 @@
+-- Placeholder until tools/terrain_roads.mjs build runs.
+local _, ns = ...
+ns.ROAD_GRID = {}

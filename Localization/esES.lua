@@ -42,6 +42,20 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["the next stop"] = "la siguiente parada",
     ["which arrow to use"] = "qué flecha usar",
     ["Show"] = "Mostrar",
+    ["Options"] = "Opciones",
+    ["Follow roads"] = "Seguir caminos",
+    ["On foot, prefer the roads the ground has painted on it, even if a little longer."] =
+        "A pie, preferir los caminos marcados en el terreno, aunque sean algo más largos.",
+    ["Avoid mountains and cliffs"] = "Esquivar montañas y acantilados",
+    ["On foot, go round the ground too steep to climb and the open sea."] =
+        "A pie, rodear el terreno demasiado empinado para subirlo y el mar abierto.",
+    ["Smart zoom"] = "Zoom automático",
+    ["While following you on a route, the map frames the leg under way."] =
+        "Mientras te sigue en una ruta, el mapa encuadra el tramo que estás haciendo.",
+    ["Use TomTom's arrow"] = "Usar la flecha de TomTom",
+    ["Give TomTom each leg's end instead of showing Navegao's own arrow."] =
+        "Pasar a TomTom el final de cada tramo en vez de mostrar la flecha propia de Navegao.",
+    ["not installed"] = "no instalado",
     ["Quests in your log"] = "Misiones de tu registro",
     ["Flight masters"] = "Maestros de vuelo",
     ["not known"] = "sin descubrir",

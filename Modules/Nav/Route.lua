@@ -189,10 +189,27 @@ end
 
 -- Where the arrow points: the end of the walk being done, the master of the flight about to be taken, the dock of
 -- the boat to wait for, or (aboard) where it is going.
+-- A walk over the ground (leg.path) is followed point by point: the arrow points at the next one ahead, and moves
+-- on as the player comes within PATH_REACH of it.
+local PATH_REACH = 25
+
+local function nextOnPath(leg)
+    local path = leg.path
+    if not (path and #path > 0) then return nil end
+    leg.along = leg.along or 1
+    local here = ns.PlayerPoint()
+    while path[leg.along] do
+        local d = ns.Distance(here, path[leg.along])
+        if not d or d >= PATH_REACH then break end
+        leg.along = leg.along + 1
+    end
+    return path[leg.along]
+end
+
 function ns.Route_Target()
     local leg = ns.Route_CurrentLeg()
     if not leg then return nil end
-    if leg.kind == "walk" then return leg.to end
+    if leg.kind == "walk" then return nextOnPath(leg) or leg.to end
     if leg.kind == "fly" then
         local n = ns.TaxiNode(leg.from)
         return n and ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
