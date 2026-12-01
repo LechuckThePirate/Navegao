@@ -16,6 +16,8 @@ const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3, CHUNK = TILE / 16, CELL = CHUNK / 8;
 const MAX_SLOPE = Math.tan(50 * Math.PI / 180); // the steepest a character walks up
 const STEEP_SHARE = 0.4; // (half let too many ridges through: Stonetalon's, for one)
+// A chunk is rough from ROUGH_SHARE: crossable, but dearly (a thin cliff band, a hillside), so the way takes the ramp.
+const ROUGH_SHARE = 0.2;
 const DELAY_MS = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -93,18 +95,18 @@ async function fetchContinent(c) {
         const steep = buf ? steepOf(buf) : new Uint8Array(0);
         writeFileSync(out, steep);
         let blocked = 0;
-        for (const v of steep) if (v > STEEP_SHARE * 255) blocked++;
+        for (const v of steep) if (v > share * 255) blocked++;
         console.log(`${CONTINENTS[c].folder} ${done}/${tiles.length} ${t.x}_${t.y} ${buf ? buf.length : 0} bytes, ${blocked} steep chunks`);
     }
 }
 
-// A continent's steep chunks as rows of bits, base64 (6 chunks a character), over the box of its tiles.
-function buildContinent(c) {
+// A continent's chunks steeper than `share` as rows of bits, base64 (6 chunks a character), over the box of its tiles.
+function buildContinent(c, share, picture) {
     const dir = `${CACHE}/${CONTINENTS[c].folder}_steep`;
     let tiles = (existsSync(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith(".steep")).map((n) => {
         const m = n.match(/^(\d+)_(\d+)\.steep$/);
         return { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) };
-    }).filter((t) => t.data.length === 256 && t.data.some((v) => v > STEEP_SHARE * 255)); // only tiles with steep
+    }).filter((t) => t.data.length === 256 && t.data.some((v) => v > share * 255)); // only tiles with steep
     // ground: outside the box nothing is (and far-off islands of the developers' don't stretch it)
     if (tiles.length === 0) return null; // nothing fetched yet (the build works on what has been, so far)
     // islands of a few tiles far from the rest (the developers' own, in a corner of the map) are left out: they would
@@ -132,7 +134,7 @@ function buildContinent(c) {
     for (const t of tiles) {
         for (let i = 0; i < 256; i++) {
             const row = Math.floor(i / 16), col = i % 16;
-            if (t.data[i] > STEEP_SHARE * 255) grid[((t.y - minY) * 16 + row) * W + (t.x - minX) * 16 + col] = 1;
+            if (t.data[i] > share * 255) grid[((t.y - minY) * 16 + row) * W + (t.x - minX) * 16 + col] = 1;
         }
     }
     const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -146,11 +148,12 @@ function buildContinent(c) {
         }
         rows.push(s);
     }
-    // a picture: steep chunks white
-    const img = Buffer.alloc(W * H, 20);
-    for (let i = 0; i < W * H; i++) if (grid[i]) img[i] = 235;
-    writeFileSync(`${CACHE}/steep_${c}.pgm`, Buffer.concat([Buffer.from(`P5 ${W} ${H} 255\n`), img]));
-    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", `${CACHE}/steep_${c}.pgm`, `${CACHE}/steep_${c}.png`]);
+    if (picture) { // steep chunks white
+        const img = Buffer.alloc(W * H, 20);
+        for (let i = 0; i < W * H; i++) if (grid[i]) img[i] = 235;
+        writeFileSync(`${CACHE}/steep_${c}.pgm`, Buffer.concat([Buffer.from(`P5 ${W} ${H} 255\n`), img]));
+        execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", `${CACHE}/steep_${c}.pgm`, `${CACHE}/steep_${c}.png`]);
+    }
     return { minX, minY, W, H, rows };
 }
 
@@ -165,18 +168,21 @@ if (cmd === "fetch") {
     out.push("local _, ns = ...");
     out.push("");
     out.push("-- [continent] = { tileX, tileY (the box's first tile), w, h (chunks), rows (base64, 6 chunks a character, bit 1 =");
-    out.push("-- the first of them; a chunk is 33.3 yards, too steep to cross where its bit is set) }");
-    out.push("ns.STEEP = {");
-    for (const c of only) {
-        const g = buildContinent(c);
-        if (!g) continue;
-        out.push(`    [${c}] = { ${g.minX}, ${g.minY}, ${g.W}, ${g.H}, {`);
-        for (const r of g.rows) out.push(`        "${r}",`);
-        out.push("    } },");
-        console.log(`continent ${c}: ${g.W} x ${g.H} chunks`);
+    out.push("-- the first of them; a chunk is 33.3 yards) }. STEEP: too steep to cross (over STEEP_SHARE of it); ROUGH:");
+    out.push("-- crossable but dearly (over ROUGH_SHARE).");
+    for (const [name, share] of [["STEEP", STEEP_SHARE], ["ROUGH", ROUGH_SHARE]]) {
+        out.push(`ns.${name} = {`);
+        for (const c of only) {
+            const g = buildContinent(c, share, name === "STEEP");
+            if (!g) continue;
+            out.push(`    [${c}] = { ${g.minX}, ${g.minY}, ${g.W}, ${g.H}, {`);
+            for (const r of g.rows) out.push(`        "${r}",`);
+            out.push("    } },");
+            console.log(`${name} continent ${c}: ${g.W} x ${g.H} chunks`);
+        }
+        out.push("}");
+        out.push("");
     }
-    out.push("}");
-    out.push("");
     writeFileSync("Data/Forever/Steep.lua", out.join("\n"));
     console.log("Data/Forever/Steep.lua written");
 } else {

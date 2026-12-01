@@ -201,7 +201,12 @@ if (cmd === "fetch") {
         }
         out.push("    } },");
         console.log(`continent ${c}: ${W} x ${H} chunks, ${roads} with a road`);
-        if (picture) buildNetwork(c, dir, PX, `${CACHE}/roads_${c}`);
+        if (picture) { // the picture from the very masks the grid was made of
+            const pic = `${dir}_roads`;
+            mkdirSync(pic, { recursive: true });
+            for (const t of tiles) writeFileSync(`${pic}/${t.x}_${t.y}.mask`, t.data);
+            buildNetwork(c, pic, PX, `${CACHE}/roads_${c}`);
+        }
     }
     out.push("}");
     out.push("");
