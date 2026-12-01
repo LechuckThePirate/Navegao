@@ -144,4 +144,53 @@ describe("Route", function()
         StartAddon(ns2, nil, saved)
         assert.are.equal("A", ns2.Route().legs[1].to.title)
     end)
+
+    describe("in the air", function()
+        local function kinds()
+            local out = {}
+            for i, leg in ipairs(ns.Route().legs) do out[i] = leg.kind end
+            return out
+        end
+
+        before_each(function()
+            OpenFlightMap({ [2] = true, [3] = true }, 1)
+            StandAt(0.1, 0.1)
+            ns.Route_Add(stop(0.88, 0.9, "Far"))
+            -- a home right by the goal: from mid-air, the hearthstone would look like the way
+            WowMock.bind = "Inn"
+            NavegaoCharDB.bind = { c = 0, x = At(0.85, 0.88).x, y = At(0.85, 0.88).y, name = "Inn" }
+        end)
+
+        it("never plans from the sky, even when the game doesn't say it is flying", function()
+            SlashCmdList.NAVEGAO("") -- the window open
+            StandAt(0.5, 0.1) -- off the master, on the way (UnitOnTaxi stays false)
+            assert.is_true(ns.Route_InFlight())
+            Elapse(15)
+            assert.are.same({ "fly", "walk" }, kinds())
+            assert.are.equal("Flying...", ns.Panel_Frame().now._text)
+        end)
+
+        it("a stop added in the air is planned from where the flight lands", function()
+            StandAt(0.5, 0.1)
+            ns.Route_Add(stop(0.9, 0.6, "Then"))
+            local legs = ns.Route().legs
+            assert.are.equal("fly", legs[1].kind)
+            for i = 2, #legs do assert.are_not.equal("hearth", legs[i].kind) end
+        end)
+
+        it("on landing it goes on from there", function()
+            StandAt(0.5, 0.1)
+            Elapse(1)
+            StandAt(0.9, 0.9) -- the landing master
+            Elapse(0.5)
+            assert.are.same({ "walk" }, kinds())
+        end)
+
+        it("a player who walked off instead of flying is let go once the flight would have landed", function()
+            StandAt(0.3, 0.1)
+            assert.is_true(ns.Route_InFlight())
+            Elapse(400)
+            assert.is_false(ns.Route_InFlight())
+        end)
+    end)
 end)

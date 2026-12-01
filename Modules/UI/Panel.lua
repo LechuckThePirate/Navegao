@@ -107,7 +107,7 @@ function ns.Panel_Refresh()
     section.now:ClearAllPoints()
     section.now:SetPoint("TOPLEFT", 8, y)
     section.now:SetPoint("RIGHT", section.dist, "LEFT", -8, 0)
-    if UnitOnTaxi("player") then
+    if ns.Route_InFlight() then
         section.now:SetText(L["Flying..."])
     elseif #stops == 0 then
         section.now:SetText(L["No route. Alt-click the map to add a stop."])

@@ -319,4 +319,19 @@ describe("Screen", function()
             assert.are.equal(At(0.5, 0.5).y, ns.Screen_View().y)
         end)
     end)
+
+    it("in the air, the blue line goes from the player to where the flight lands", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.12)
+        local far = At(0.88, 0.9)
+        ns.Route_Add(far)
+        StandAt(0.5, 0.1) -- flying (UnitOnTaxi or not)
+        WowMock.onTaxi = true
+        local s = open()
+        local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
+        assert.are.equal(2, #lines) -- the flight's rest, then the last walk
+        local start = lines[1]._set.SetStartPoint
+        assert.are.same({ 0, 0 }, { start[3], start[4] }) -- the player, in the middle
+        assert.are.same({ 0.43, 0.72, 1, 0.95 }, lines[1]._set.SetColorTexture)
+    end)
 end)

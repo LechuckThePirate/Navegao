@@ -45,6 +45,36 @@ local function copyPoint(p)
 end
 
 -- Works the legs out again from where the player is. Inside an instance (no position) the last ones stay.
+-- In the air: the game says so (UnitOnTaxi), or the leg under way is a flight and the player has left its master
+-- behind and is not yet where it lands (UnitOnTaxi is not to be trusted alone). A player who walked off instead of
+-- flying is let go once the flight would long have landed.
+local LEFT_MASTER_YARDS, LANDED_YARDS = 60, 100
+
+-- The flight about to be taken or under way: the first leg, or the second when the first only walks to its master
+-- (boarded before the walk was planned away). Its index and the leg.
+function ns.Route_FlightLeg()
+    local legs = route and route.legs or {}
+    if legs[1] and legs[1].kind == "fly" then return 1, legs[1] end
+    if legs[1] and legs[1].master and legs[2] and legs[2].kind == "fly" then return 2, legs[2] end
+    return nil
+end
+
+function ns.Route_InFlight()
+    if UnitOnTaxi("player") then return true end
+    local _, leg = ns.Route_FlightLeg()
+    if not leg then return false end
+    local here = ns.PlayerPoint()
+    local n = ns.TaxiNode(leg.from)
+    local fromMaster = n and ns.Distance(here, ns.Point(n.c, n.x, n.y))
+    local toLanding = ns.Distance(here, leg.to)
+    if not (fromMaster and fromMaster > LEFT_MASTER_YARDS) or (toLanding and toLanding < LANDED_YARDS) then
+        leg.leftAt = nil
+        return false
+    end
+    leg.leftAt = leg.leftAt or GetTime()
+    return GetTime() - leg.leftAt < leg.seconds * 1.5 + 60
+end
+
 function ns.Route_Replan()
     if not ns.char then return end
     lastPlan = GetTime()
@@ -57,6 +87,12 @@ function ns.Route_Replan()
     local at = ns.PlayerPoint()
     if not at then return end
     local legs, total, hearthUsed = {}, 0, false
+    -- in the air, the rest is planned from where the flight lands, the flight kept as the first leg
+    local _, flight = ns.Route_FlightLeg()
+    if flight and ns.Route_InFlight() then
+        flight.last = false
+        legs[1], total, at = flight, flight.seconds, flight.to
+    end
     local failed
     for i, stop in ipairs(stops) do
         local part, seconds = ns.Plan(at, stop, { hearth = not hearthUsed })
@@ -190,7 +226,7 @@ end
 function ns.Route_Tick()
     ns.Taxi_Tick()
     if not route then return end
-    if UnitOnTaxi("player") then
+    if ns.Route_InFlight() then
         flying = true
         return
     end
