@@ -184,7 +184,7 @@ function buildContinent(c, share, picture) {
 // the side (or the corner) with a walkable cell of the neighbour across it, in the neighbour's own patch when that is
 // rough too; out by a corner, also a walkable cell of one of the two chunks beside the corner (no squeezing between
 // two cliffs). Bits in the order of the planner's steps: east, west, south, north, south-east, north-east, south-west,
-// north-west. Only rough chunks have an entry; the others are open every way.
+// north-west. Only rough chunks have an entry, and not those open every way unless steep (a steep one without is one with no cells known yet: blocked).
 const MIN_PATCH = 3;
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 function buildExits(c, rough) {
@@ -210,6 +210,12 @@ function buildExits(c, rough) {
         return !isSteep(d[k * 64 + (cy % 8) * 8 + (cx % 8)]);
     };
     const isRough = (gx, gy) => gx >= 0 && gy >= 0 && gx < W && gy < H && grid[gy * W + gx] === 1;
+    // steep as Steep.lua's STEEP says it (over STEEP_SHARE of its cells)
+    const steepChunk = (gx, gy) => {
+        let n = 0;
+        for (let i = 0; i < 64; i++) if (!walkable(gx * 8 + (i % 8), gy * 8 + Math.floor(i / 8))) n++;
+        return Math.round(n / 64 * 255) > STEEP_SHARE * 255;
+    };
     // each rough chunk's patch: a Set of its cells (r * 8 + c), or null when it has none
     const patches = new Map();
     const patchOf = (gx, gy) => {
@@ -275,6 +281,7 @@ function buildExits(c, rough) {
             if (!isRough(gx, gy)) continue;
             if (!tileCells(minX + Math.floor(gx / 16), minY + Math.floor(gy / 16))) continue; // no cells (yet)
             const e = exitsOf(gx, gy);
+            if (e === 255 && !steepChunk(gx, gy)) continue; // open every way, as with no entry (not so a steep one)
             s += B64[gx & 63] + B64[gx >> 6] + B64[e & 63] + B64[e >> 6];
             entries++;
             if (e) known++;
@@ -314,7 +321,7 @@ if (cmd === "fetch") {
     }
     out.push("-- [continent] = { tileX, tileY, w, h (the box of ROUGH), rows: per row, 4 characters a rough chunk (column, then");
     out.push("-- its ways out: bits east, west, south, north, south-east, north-east, south-west, north-west; both base64, low");
-    out.push("-- digit first). A rough chunk without an entry has no cells known: steep blocks it as before.");
+    out.push("-- digit first). A rough chunk without an entry is open every way, or, when steep, has no cells known (blocked).");
     out.push("ns.EXITS = {");
     for (const c of only) {
         if (!roughOf[c]) continue;
