@@ -164,6 +164,7 @@ function plan(from, to, opts, useGround)
         end
         if not u or u == 2 then break end
         done[u] = true
+        ns.Work_Yield()
         for _, e in ipairs(edges(u)) do
             local v, dv = e[1], du + e[2]
             if not best[v] or dv < best[v] then best[v], prev[v] = dv, { u, e[2], e[3] } end

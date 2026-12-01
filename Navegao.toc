@@ -19,6 +19,7 @@ Data\Forever\Steep.lua
 Data\Forever\RoadGrid.lua
 Modules\Core\Settings.lua
 Modules\Core\Geo.lua
+Modules\Core\Work.lua
 Modules\Travel\Taxi.lua
 Modules\Travel\Transport.lua
 Modules\Travel\Hearth.lua

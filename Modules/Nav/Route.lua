@@ -83,7 +83,23 @@ function ns.Route_InFlight()
     return lastFast ~= nil and GetTime() - lastFast < FAST_LATELY
 end
 
+local replan
+
+-- Works the legs out again now (something changed: a stop, a flight, the hearthstone), dropping a replan under way.
 function ns.Route_Replan()
+    ns.Work_Cancel()
+    replan()
+end
+
+-- Works them out again a slice a frame (ns.Work_Start), the old legs kept till then: the check every few seconds
+-- on foot, which would otherwise stall the game every time (the terrain makes a plan a tenth of a second or more).
+local function replanInSlices()
+    if ns.Work_Busy() then return end
+    lastPlan = GetTime()
+    ns.Work_Start(replan)
+end
+
+function replan()
     if not ns.char then return end
     lastPlan = GetTime()
     local stops = ns.char.stops
@@ -281,12 +297,13 @@ function ns.Route_Tick()
             return
         end
     end
-    if GetTime() - lastPlan >= REPLAN_SECONDS then ns.Route_Replan() end
+    if GetTime() - lastPlan >= REPLAN_SECONDS then replanInSlices() end
 end
 
 local ticker = CreateFrame("Frame")
 local elapsed = 0
 ticker:SetScript("OnUpdate", function(_, dt)
+    ns.Work_Step() -- a replan under way goes on every frame
     elapsed = elapsed + dt
     if elapsed < TICK then return end
     elapsed = 0

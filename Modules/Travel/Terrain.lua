@@ -74,22 +74,22 @@ local COARSE = 4
 local MOUNTAIN = 6
 local COARSE_BLOCKED = 10 -- of its 16 chunks: a pass two chunks wide (67 yards) through it stays open
 
--- What a yard of a chunk costs (nil: not crossable).
-local function chunkCost(c, gx, gy, free)
+-- What a yard of a chunk costs (nil: not crossable), with "Follow roads" (roads) and "Avoid mountains" (mountains).
+local function chunkCost(c, gx, gy, free, roads, mountains)
     if not free then
-        if avoidMountains() and ns.IsSteepCell(c, gx, gy) then return nil end
+        if mountains and ns.IsSteepCell(c, gx, gy) then return nil end
         local x, y = ns.CellCenter(gx, gy)
         if not ns.IsLand(c, x, y) then return nil end
     end
     local unit = 1
-    if followRoads() and not ns.IsRoadCell(c, gx, gy) then unit = OFFROAD end
-    if not free and avoidMountains() and ns.IsRoughCell(c, gx, gy) then unit = unit * ROUGH end
+    if roads and not ns.IsRoadCell(c, gx, gy) then unit = OFFROAD end
+    if not free and mountains and ns.IsRoughCell(c, gx, gy) then unit = unit * ROUGH end
     return unit
 end
 
 local coarseCache, coarseKey = {}, nil
-local function coarseCost(c, cx, cy)
-    local settings = tostring(followRoads()) .. tostring(avoidMountains())
+local function coarseCost(c, cx, cy, roads, mountains)
+    local settings = tostring(roads) .. tostring(mountains)
     if settings ~= coarseKey then coarseCache, coarseKey = {}, settings end
     local k = c * 2 ^ 32 + cy * 65536 + cx
     local v = coarseCache[k]
@@ -98,7 +98,7 @@ local function coarseCost(c, cx, cy)
         for dy = 0, COARSE - 1 do
             for dx = 0, COARSE - 1 do
                 local gx, gy = cx * COARSE + dx, cy * COARSE + dy
-                local unit = chunkCost(c, gx, gy, false)
+                local unit = chunkCost(c, gx, gy, false, roads, mountains)
                 if not unit then blocked = blocked + 1 elseif unit >= ROUGH then blocked = blocked + 0.5 end
                 road = road or ns.IsRoadCell(c, gx, gy)
             end
@@ -106,7 +106,7 @@ local function coarseCost(c, cx, cy)
         if blocked >= COARSE_BLOCKED then
             v = false
         else
-            v = ((followRoads() and not road) and OFFROAD or 1) * (1 + MOUNTAIN * blocked / (COARSE * COARSE))
+            v = ((roads and not road) and OFFROAD or 1) * (1 + MOUNTAIN * blocked / (COARSE * COARSE))
         end
         coarseCache[k] = v
     end
@@ -114,42 +114,49 @@ local function coarseCost(c, cx, cy)
 end
 
 -- What a yard of a cell of that scale costs (nil: not crossable).
-local function cellCost(c, gx, gy, free, scale)
-    if scale == 1 then return chunkCost(c, gx, gy, free) end
-    if free then return (followRoads() and OFFROAD) or 1 end
-    return coarseCost(c, gx, gy)
+local function cellCost(c, gx, gy, free, scale, roads, mountains)
+    if scale == 1 then return chunkCost(c, gx, gy, free, roads, mountains) end
+    if free then return (roads and OFFROAD) or 1 end
+    return coarseCost(c, gx, gy, roads, mountains)
 end
 
 ------------------------------------------------------------------------------------------------- the flood
 
--- A binary heap of { key, cost }, cheapest first.
+-- A binary heap of keys and their costs (two arrays, and how many: no table an entry), cheapest first.
 local function push(h, key, cost)
-    local n = #h + 1
-    h[n] = { key, cost }
+    local keys, costs = h.keys, h.costs
+    local n = h.n + 1
+    h.n = n
     while n > 1 do
         local p = math.floor(n / 2)
-        if h[p][2] <= h[n][2] then break end
-        h[p], h[n] = h[n], h[p]
+        if costs[p] <= cost then break end
+        keys[n], costs[n] = keys[p], costs[p]
         n = p
     end
+    keys[n], costs[n] = key, cost
 end
 
 local function pop(h)
-    local top = h[1]
-    local last = table.remove(h)
-    if #h > 0 then
-        h[1] = last
+    local keys, costs = h.keys, h.costs
+    local topKey, topCost = keys[1], costs[1]
+    local count = h.n
+    local lastKey, lastCost = keys[count], costs[count]
+    keys[count], costs[count] = nil, nil
+    count = count - 1
+    h.n = count
+    if count > 0 then
         local n = 1
         while true do
-            local l, r, m = 2 * n, 2 * n + 1, n
-            if h[l] and h[l][2] < h[m][2] then m = l end
-            if h[r] and h[r][2] < h[m][2] then m = r end
-            if m == n then break end
-            h[m], h[n] = h[n], h[m]
-            n = m
+            local l = 2 * n
+            if l > count then break end
+            if l < count and costs[l + 1] < costs[l] then l = l + 1 end
+            if costs[l] >= lastCost then break end
+            keys[n], costs[n] = keys[l], costs[l]
+            n = l
         end
+        keys[n], costs[n] = lastKey, lastCost
     end
-    return top
+    return topKey, topCost
 end
 
 local function key(gx, gy) return gy * 65536 + gx end
@@ -167,34 +174,74 @@ local function centerAt(gx, gy, scale)
     return ORIGIN - (gy + 0.5) * CHUNK * scale, ORIGIN - (gx + 0.5) * CHUNK * scale
 end
 
+-- The last floods made (FLOOD_CACHE of them), by where from, how far and with which options and data: a replan every
+-- few seconds floods again round the same stops (the goal's end does not move).
+local FLOOD_CACHE = 8
+local floods = {}
+
+local function floodKey(c, sx, sy, reach, scale, roads, mountains)
+    return table.concat({ c, sx, sy, reach, scale, tostring(roads), tostring(mountains),
+        tostring(ns.STEEP and ns.STEEP[c]), tostring(ns.ROUGH and ns.ROUGH[c]), tostring(ns.ROAD_GRID and ns.ROAD_GRID[c]),
+        tostring(ns.MINIMAP_TILES and ns.MINIMAP_TILES[c]) }, ":")
+end
+
 -- Floods the grid of that scale (1, the default, or "coarse") from a point, up to `reach` yards (as the cells cost
 -- them): { c, scale, cost = { [cell] = yards }, prev = { [cell] = cell } }; nil without terrain data for the continent.
+-- Gives way now and then (ns.Work_Yield) when run in slices.
 function ns.TerrainFlood(p, reach, coarse, corridor)
     if not (p and ns.TerrainKnown(p.c)) then return nil end
     local c, scale = p.c, coarse and COARSE or 1
+    local roads, mountains = followRoads(), avoidMountains()
     local size = CHUNK * scale
     local sx, sy = cellAt(p.x, p.y, scale)
+    local cacheKey = not corridor and floodKey(c, sx, sy, reach, scale, roads, mountains)
+    if cacheKey then
+        for i, f in ipairs(floods) do
+            if f.key == cacheKey then
+                table.remove(floods, i)
+                table.insert(floods, 1, f)
+                return { c = c, scale = scale, cost = f.cost, prev = f.prev, x = p.x, y = p.y }
+            end
+        end
+    end
     local free = scale == 1 and FREE_RADIUS or 1
+    -- what a yard of a cell costs away from the ends (false: not crossable), worked out once a cell
+    local units = {}
+    local function unitAt(gx, gy, k)
+        local v = units[k]
+        if v == nil then
+            v = cellCost(c, gx, gy, false, scale, roads, mountains) or false
+            units[k] = v
+        end
+        return v
+    end
     local start = key(sx, sy)
     local cost, prev, done = { [start] = 0 }, {}, {}
-    local heap = {}
+    local heap = { keys = {}, costs = {}, n = 0 }
     push(heap, start, 0)
-    while #heap > 0 do
-        local top = pop(heap)
-        local k, d = top[1], top[2]
+    local popped = 0
+    while heap.n > 0 do
+        local k, d = pop(heap)
+        popped = popped + 1
+        if popped % 256 == 0 then ns.Work_Yield() end
         if not done[k] then
             done[k] = true
             local gx, gy = unkey(k)
-            for _, st in ipairs(STEPS) do
+            for i = 1, 8 do
+                local st = STEPS[i]
                 local nx, ny = gx + st[1], gy + st[2]
                 local nk = key(nx, ny)
                 if not done[nk] and (not corridor or corridor[nk]) then
                     local near = math.abs(nx - sx) <= free and math.abs(ny - sy) <= free
-                    local unit = cellCost(c, nx, ny, near, scale)
-                    -- no cutting a corner between two cells that can't be crossed (a thin diagonal cliff)
-                    if unit and st[1] ~= 0 and st[2] ~= 0 and not near
-                        and not (cellCost(c, nx, gy, false, scale) or cellCost(c, gx, ny, false, scale)) then
-                        unit = nil
+                    local unit
+                    if near then
+                        unit = cellCost(c, nx, ny, true, scale, roads, mountains)
+                    else
+                        unit = unitAt(nx, ny, nk)
+                        -- no cutting a corner between two cells that can't be crossed (a thin diagonal cliff)
+                        if unit and i > 4 and not (unitAt(nx, gy, key(nx, gy)) or unitAt(gx, ny, key(gx, ny))) then
+                            unit = false
+                        end
                     end
                     if unit then
                         local nd = d + st[3] * size * unit
@@ -206,6 +253,10 @@ function ns.TerrainFlood(p, reach, coarse, corridor)
                 end
             end
         end
+    end
+    if cacheKey then
+        table.insert(floods, 1, { key = cacheKey, cost = cost, prev = prev })
+        floods[FLOOD_CACHE + 1] = nil
     end
     return { c = c, scale = scale, cost = cost, prev = prev, x = p.x, y = p.y }
 end

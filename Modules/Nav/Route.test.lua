@@ -51,6 +51,32 @@ describe("Route", function()
         assert.is_nil(ns.Route())
     end)
 
+    it("works the route out again every few seconds a slice a frame, the old one kept till then", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        local before = ns.Route()
+        local clock = 0
+        _G.debugprofilestop = function() -- a slow machine: 5 ms gone at every look at the clock
+            clock = clock + 5
+            return clock
+        end
+        StandAt(0.2, 0.25)
+        Elapse(10.5)
+        assert.is_true(ns.Work_Busy())
+        assert.are.equal(before, ns.Route()) -- not yet: under way
+        for _ = 1, 20 do Elapse(0.02) end
+        _G.debugprofilestop = nil
+        assert.is_false(ns.Work_Busy())
+        assert.are_not.equal(before, ns.Route())
+        -- a stop added meanwhile is planned at once, the slices under way dropped
+        _G.debugprofilestop = function() clock = clock + 5; return clock end
+        Elapse(10.5)
+        assert.is_true(ns.Work_Busy())
+        ns.Route_Add(stop(0.5, 0.5, "B"))
+        _G.debugprofilestop = nil
+        assert.is_false(ns.Work_Busy())
+        assert.are.equal(2, #ns.Route().legs)
+    end)
+
     it("Set forgets the route and goes to one spot", function()
         ns.Route_Add(stop(0.3, 0.3, "A"))
         ns.Route_Set(stop(0.6, 0.6, "Only"))

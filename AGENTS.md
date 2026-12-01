@@ -21,7 +21,10 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, trips timed via `TakeTaxiNode`),
   `Transport.lua` (boats and zeppelins: docks, trips = half the loop's wait + the ride), `Hearth.lua`, `Planner.lua`
   (Dijkstra over start, goal, known masters, docks and home).
-- `Modules/Nav/Route.lua` the stops and the legs, replanned from the player's position on every change.
+- `Modules/Core/Work.lua` long work in slices (a coroutine, 4 ms a frame; `ns.Work_Yield` inside the long loops):
+  the periodic replan runs so, a plan over the terrain taking a tenth of a second or more.
+- `Modules/Nav/Route.lua` the stops and the legs, replanned from the player's position on every change (at once) and
+  every 10 s on foot (in slices). Terrain floods are cached (the goal's end of a replan does not move).
 - `Modules/UI/` `Arrow.lua` (own arrow / TomTom bridge), `Panel.lua` (route window), `MapOverlay.lua` (world map lines,
   Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
 - `Modules/UI/Screen.lua` Navegao's one window: the map on top, `Panel.lua`'s route section under it. Both continents
