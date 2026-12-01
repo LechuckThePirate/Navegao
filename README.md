@@ -6,6 +6,8 @@ hearthstone included, through as many stops as you like, in the order you choose
 - **Routes with flights.** Navegao knows every flight master and every leg between them (from the client's own flight
   tables) and learns which ones your character has each time you open a flight master's map. It times each flight you
   take, so its estimates get better as you play.
+- **Boats and zeppelins.** Every boat and zeppelin of the client, between the old ports and the new ones, from its own
+  tables: the route takes them to cross to the other continent or along a coast, waiting at the dock included.
 - **Hearthstone.** When it is off cooldown and your home is on the way, the route uses it.
 - **Several stops.** Add stops by Alt-clicking Navegao's map or the world map, with `/navegao add <x> <y> [name]`, with
   "Add where I stand", or from another addon. Move them up or down or take them out under the map.
@@ -45,8 +47,8 @@ end
 
 ## Still to come
 
-Boats, zeppelins and the tram (another continent is reached only with the hearthstone for now), roads and mountain
-passes (walking is a straight line today), and a classic (world map) view for the screen.
+The Deeprun Tram, roads and mountain passes (walking is a straight line today), timing the boats as the flights are
+timed, and a classic (world map) view for the map.
 
 ## License
 

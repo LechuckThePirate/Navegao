@@ -5,7 +5,8 @@ local L = ns.L
 -- violet for the hearthstone) and a numbered mark on each stop, drawn on the map's canvas so they pan and zoom with
 -- it; whatever falls on another continent than the one shown is left out. Alt-click on the map adds a stop there.
 
-local COLORS = { walk = { 1, 0.82, 0, 0.9 }, fly = { 0.43, 0.72, 1, 0.9 }, hearth = { 0.79, 0.55, 1, 0.6 } }
+local COLORS = { walk = { 1, 0.82, 0, 0.9 }, fly = { 0.43, 0.72, 1, 0.9 }, hearth = { 0.79, 0.55, 1, 0.6 },
+    boat = { 0.2, 0.9, 0.8, 0.9 }, zeppelin = { 1, 0.55, 0.2, 0.9 } }
 
 local overlay
 local lines, marks = {}, {}

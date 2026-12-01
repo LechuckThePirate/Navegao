@@ -22,7 +22,8 @@ local DEFAULT_SPAN = 1200
 local BACKGROUND = { 0.05, 0.08, 0.12 }
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
-local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 } }
+local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
+    boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
 
 -- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
 -- ends up some 4000 yards west of the Eastern Kingdoms' west coast, their middles level.

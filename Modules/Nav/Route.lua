@@ -7,6 +7,8 @@ local L = ns.L
 -- and every few seconds on foot, so a detour or a different choice of the player's own never leaves it stale.
 
 local REPLAN_SECONDS = 10
+local RIDE_BOARD_YARDS = 60   -- this close to the dock, the player is waiting for the boat (or on it)
+local RIDE_ARRIVE_YARDS = 80  -- this close to the other dock, the ride is over
 local TICK = 0.5
 
 local route        -- { legs = { ... }, seconds, failed = stop index with no way to it }
@@ -61,8 +63,9 @@ function ns.Route_Replan()
         total = total + seconds
         at = stop
     end
-    -- a walk to a flight master the player is already standing by is no leg
-    while legs[1] and legs[1].kind == "walk" and not legs[1].last and legs[2] and legs[2].kind == "fly" do
+    -- a walk to a flight master or a dock the player is already standing by is no leg
+    while legs[1] and legs[1].kind == "walk" and not legs[1].last and legs[2]
+        and (legs[2].kind == "fly" or ns.IsRide(legs[2])) do
         local d = ns.Distance(ns.PlayerPoint(), legs[1].to)
         if not d or d >= ns.ARRIVE_YARDS then break end
         total = total - legs[1].seconds
@@ -126,11 +129,18 @@ function ns.Route_Instruction(leg)
     end
     if leg.kind == "fly" then return L["Fly to %s"]:format(ns.TaxiName(leg.toNode)) end
     if leg.kind == "hearth" then return L["Use your hearthstone (%s)"]:format(leg.to.title or "") end
+    if leg.kind == "boat" then return L["Take the boat to %s"]:format(leg.to.title or "") end
+    if leg.kind == "zeppelin" then return L["Take the zeppelin to %s"]:format(leg.to.title or "") end
     if leg.master then return L["Go to the flight master: %s"]:format(ns.TaxiName(leg.master)) end
+    if leg.dock then
+        return (leg.dock.kind == "zeppelin" and L["Go to the zeppelin to %s"] or L["Go to the boat to %s"])
+            :format(leg.dock.to.title or "")
+    end
     return L["Go to %s"]:format(leg.to.title or L["the next stop"])
 end
 
--- Where the arrow points: the end of the walk being done, or the master of the flight about to be taken.
+-- Where the arrow points: the end of the walk being done, the master of the flight about to be taken, the dock of
+-- the boat to wait for, or (aboard) where it is going.
 function ns.Route_Target()
     local leg = ns.Route_CurrentLeg()
     if not leg then return nil end
@@ -138,6 +148,11 @@ function ns.Route_Target()
     if leg.kind == "fly" then
         local n = ns.TaxiNode(leg.from)
         return n and ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
+    end
+    if ns.IsRide(leg) then
+        local d = ns.Distance(ns.PlayerPoint(), leg.from)
+        if d and d < RIDE_BOARD_YARDS then return leg.to end
+        return d and leg.from or leg.to
     end
     return nil
 end
@@ -181,6 +196,11 @@ function ns.Route_Tick()
             arrive()
             return
         end
+    elseif ns.IsRide(leg) then
+        -- aboard, the player crosses the sea: no plan from there until the ride ends (or it plainly never happened)
+        local d = ns.Distance(here, leg.to)
+        if (d and d < RIDE_ARRIVE_YARDS) or GetTime() - lastPlan > leg.seconds * 2 + 120 then ns.Route_Replan() end
+        return
     elseif leg.kind == "hearth" then
         local d = ns.Distance(here, leg.to)
         if d and d < 200 then

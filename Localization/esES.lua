@@ -18,8 +18,14 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Map"] = "Mapa",
     ["No way found to the next stop."] = "No hay forma de llegar a la siguiente parada.",
     ["On foot"] = "A pie",
-    ["No way there yet: another continent is only reached with the hearthstone for now (boats and zeppelins come soon)."] =
-        "Aún no hay ruta: por ahora a otro continente solo se llega con la piedra de hogar (barcos y zepelines, pronto).",
+    ["No way there: no flight, boat or zeppelin you can take reaches the next stop."] =
+        "No hay ruta: ningún vuelo, barco o zepelín que puedas coger llega a la siguiente parada.",
+    ["Boat"] = "Barco",
+    ["Zeppelin"] = "Zepelín",
+    ["Take the boat to %s"] = "Coge el barco a %s",
+    ["Take the zeppelin to %s"] = "Coge el zepelín a %s",
+    ["Go to the boat to %s"] = "Ve al barco a %s",
+    ["Go to the zeppelin to %s"] = "Ve al zepelín a %s",
     ["Route cleared."] = "Ruta borrada.",
     ["Stop added: %s"] = "Parada añadida: %s",
     ["Talk to a flight master once so Navegao learns which flights you know."] =

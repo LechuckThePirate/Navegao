@@ -8,6 +8,8 @@
   are learnt each time you open a flight master's map, and each flight you take is timed for better estimates.
 - New: an arrow that follows the route, or TomTom's arrow fed with each leg when TomTom is installed.
 - New: the route drawn on the world map; Alt-click the map to add a stop.
+- New: boats and zeppelins (the old ports' and Forever's new ones), from the client's own tables; the route takes
+  them to change continent or go along a coast, the average wait at the dock included.
 - New: `NavegaoAPI` for other addons.
 - New: Navegao's window (`/navegao`): its own map on top and the route under it (what to do now, the time left, the
   legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles at any

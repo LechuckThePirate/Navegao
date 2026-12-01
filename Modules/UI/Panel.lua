@@ -9,8 +9,9 @@ local LINE_H, MAX_LEGS = 16, 8
 local section
 local legLines, stopRows = {}, {}
 
-local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff" }
-local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"] }
+local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff", boat = "33e6cc", zeppelin = "ff8c33" }
+local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"], boat = L["Boat"],
+    zeppelin = L["Zeppelin"] }
 
 local function smallButton(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -156,7 +157,7 @@ function ns.Panel_Refresh()
     local hint
     local here = ns.PlayerPoint()
     if route and route.failed then
-        hint = L["No way there yet: another continent is only reached with the hearthstone for now (boats and zeppelins come soon)."]
+        hint = L["No way there: no flight, boat or zeppelin you can take reaches the next stop."]
     elseif here and not ns.TaxiSeen(here.c) then
         hint = L["Talk to a flight master once so Navegao learns which flights you know."]
     end

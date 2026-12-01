@@ -30,6 +30,24 @@ describe("Data", function()
         end
     end)
 
+    it("has the boats and zeppelins between the old ports, each with its docks", function()
+        local byPath = {}
+        for _, t in ipairs(ns.TRANSPORTS) do
+            byPath[t[1]] = t
+            assert.is_true(t[2] == "boat" or t[2] == "zeppelin")
+            assert.is_true(#t[5] >= 2)
+            for _, d in ipairs(t[5]) do assert.is_true(d[4] > 0) end
+        end
+        -- Ratchet and Booty Bay, a boat for everyone; Orgrimmar and Undercity, the Horde's zeppelin
+        local rb, zep = byPath[241], byPath[302]
+        assert.are.equal("boat", rb[2])
+        assert.is_true(rb[3] and rb[4])
+        assert.are.same({ 1, 0 }, { rb[5][1][1], rb[5][2][1] })
+        assert.are.equal("zeppelin", zep[2])
+        assert.is_true(zep[3])
+        assert.is_false(zep[4])
+    end)
+
     it("has the minimap tiles of both continents, by FileDataID", function()
         assert.are.equal(204493, ns.MINIMAP_TILES[0][32 * 100 + 48]) -- azeroth/map32_48, Elwynn
         assert.are.equal(208332, ns.MINIMAP_TILES[1][40 * 100 + 28]) -- kalimdor/map40_28, Orgrimmar

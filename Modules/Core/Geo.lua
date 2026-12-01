@@ -81,6 +81,18 @@ function ns.FormatTime(seconds)
     return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
 end
 
+-- The name of the zone a point is in ("Wetlands"), in the client's language; kept, as places don't move.
+local zoneNames = {}
+function ns.ZoneName(p)
+    local key = ("%d:%d:%d"):format(p.c, math.floor(p.x), math.floor(p.y))
+    if zoneNames[key] == nil then
+        local map = ns.MapFromPoint(p)
+        local info = map and C_Map.GetMapInfo(map)
+        zoneNames[key] = info and info.name or false
+    end
+    return zoneNames[key] or nil
+end
+
 -- A name for a point: the zone it is in and where on its map, "Elwynn Forest (42, 65)".
 function ns.PointTitle(p)
     local map, x, y = ns.MapFromPoint(p)

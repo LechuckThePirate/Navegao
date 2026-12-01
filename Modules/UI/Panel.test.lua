@@ -64,7 +64,7 @@ describe("Panel", function()
         OpenFlightMap({}, 1)
         ns.Route_Add(At(0.5, 0.5, 1))
         ns.Panel_Show()
-        assert.matches("hearthstone", ns.Panel_Frame().hint._text, 1, true)
+        assert.matches("boat", ns.Panel_Frame().hint._text, 1, true)
     end)
 
     it("its buttons add where the player stands and clear the route", function()
