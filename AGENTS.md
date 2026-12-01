@@ -25,8 +25,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
 - `Modules/UI/Screen.lua` Navegao's one window: the map on top, `Panel.lua`'s route section under it. Both continents
   share one plane, the "atlas" (`ATLAS` offsets: Kalimdor 24000 yards west of the Eastern Kingdoms; `ns.ToAtlas`,
-  `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) when a tile is at least 48 px, each
-  continent's classic map art (`C_Map.GetMapArtLayerTextures`) further out. Follow / explore, heading up.
+  `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
+  and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
 - `Modules/UI/Layers.lua` what the game's world map shows (quests, flight masters, POIs, dungeon entrances, group, map
   pin, corpse), each a layer with an `available()` check; the "Show" drop-down. Pins are cached 3 s per continent.
 - `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every

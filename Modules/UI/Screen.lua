@@ -2,9 +2,9 @@ local _, ns = ...
 local L = ns.L
 
 -- Navegao's window: a sat-nav's map on top and the route under it (Panel.lua). The map is the world drawn from the
--- game's minimap tiles (Data/<Flavor>/Minimap.lua: the client loads them by id only) and, zoomed far out, from each
--- continent's classic map; on it the route, the stops, the player's arrow and what the game's world map shows
--- (Layers.lua, each kind turned on or off in the "Show" drop-down). It follows the player (north up, or turning with
+-- game's minimap tiles (Data/<Flavor>/Minimap.lua: the client loads them by id only), near or far; on it the route,
+-- the stops, the player's arrow and what the game's world map shows (Layers.lua, each kind turned on or off in the
+-- "Show" drop-down). It follows the player (north up, or turning with
 -- them: "heading up") until dragged, then it is free to explore until "Center" is pressed. Mouse wheel zooms with no
 -- limit worth the name (the whole world fits), Alt-click adds a stop.
 --
@@ -19,7 +19,6 @@ ns.TILE_YARDS = TILE
 local TITLE_H = 26
 local MIN_SPAN, MAX_SPAN = 150, 120000 -- yards across the map, zoomed in and out the most
 local DEFAULT_SPAN = 1200
-local TILE_MIN_PX = 48 -- below this, a continent is drawn from its classic map (thousands of tiles otherwise)
 local BACKGROUND = { 0.05, 0.08, 0.12 }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 } }
 
@@ -90,7 +89,6 @@ end
 local screen       -- the window
 local view         -- the view shown
 local follow = true
-local textures, spare = {}, {} -- [key] = texture in use this frame; textures to reuse
 local lines, marks, pins = {}, {}, {}
 local dragging
 
@@ -108,103 +106,108 @@ local function setScale(scale)
     ns.SetOption("screenSpan", w / view.scale)
 end
 
-local function texture(key, wanted)
-    wanted[key] = true
-    local t = textures[key]
+-- The tiles hang from a canvas (a child of the map) at fixed places: panning moves the canvas and zooming scales it,
+-- so a far view of thousands of tiles costs no more a frame than a near one. A tile is created the first time it
+-- is in view and kept. The canvas' units are re-chosen (and the tiles placed again) only when its scale would leave
+-- [0.5, 2], so it never gets extreme. Heading up the tiles are turned one by one instead, each around its own
+-- center, so that is done only for the few of a near view (a farther one shows north up).
+local HEADING_MIN_PX = 24 -- heading up only while a tile is at least this big
+local tileTex = {}        -- [c * 10000 + X * 100 + Y] = texture
+local shown = {}          -- the keys shown now
+local unit                -- canvas units per yard (nil: tiles to be placed again)
+local lastRange           -- the tile ranges last shown, to skip the work when they haven't changed
+local turning = false     -- tiles laid out turned (heading up)
+
+local function tileTexture(key, id)
+    local t = tileTex[key]
     if t then return t end
-    t = table.remove(spare) or screen.map:CreateTexture(nil, "BACKGROUND", nil, 1)
-    textures[key] = t
+    t = screen.canvas:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t:SetTexture(id)
+    t.fileID, t.key = id, key
+    tileTex[key] = t
     return t
 end
 
--- Puts a texture whose center is at atlas (ax, ay), `w` x `h` yards, turned with the view.
-local function place(t, ax, ay, w, h)
-    local sx, sy = ns.ViewToScreen(view, ax, ay)
-    t:ClearAllPoints()
-    t:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
-    t:SetSize(w * view.scale + 1, h * view.scale + 1) -- a pixel more, so no seam shows between neighbours
-    t:SetRotation(view.angle)
-    t:Show()
+-- a tile's center in the atlas
+local function tileCenter(key)
+    local c, k = math.floor(key / 10000), key % 10000
+    local x, y = ns.TileCorner(math.floor(k / 100), k % 100)
+    local o = ATLAS[c]
+    return x - TILE / 2 + o.x, y - TILE / 2 + o.y
 end
 
-local function drawTiles(c, w, h, wanted)
-    local list = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c] or {}
-    local o = ATLAS[c]
-    local local_ = { x = view.x - o.x, y = view.y - o.y, scale = view.scale, angle = view.angle }
-    local x1, x2, y1, y2 = ns.TilesInView(local_, w, h)
-    for tx = x1, x2 do
-        for ty = y1, y2 do
-            local id = list[tx * 100 + ty]
-            if id then
-                local t = texture(("t%d:%d"):format(c, tx * 100 + ty), wanted)
-                if t.fileID ~= id then
-                    t:SetTexture(id)
-                    t:SetTexCoord(0, 1, 0, 1)
-                    t.fileID = id
-                end
-                local cx, cy = ns.TileCorner(tx, ty)
-                place(t, cx - TILE / 2 + o.x, cy - TILE / 2 + o.y, TILE, TILE)
+-- Fixed place on the canvas, north up (east right, north up, in canvas units).
+local function placeStill(t)
+    local ax, ay = tileCenter(t.key)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", screen.canvas, "CENTER", -ay * unit, ax * unit)
+    t:SetSize(TILE * unit + 1 / (view.scale / unit), TILE * unit + 1 / (view.scale / unit)) -- a pixel more: no seams
+    t:SetRotation(0)
+end
+
+local function showRange(w, h)
+    local wanted, sig = {}, {}
+    for _, c in ipairs(CONTINENTS) do
+        local list = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c] or {}
+        local o = ATLAS[c]
+        local x1, x2, y1, y2 = ns.TilesInView({ x = view.x - o.x, y = view.y - o.y, scale = view.scale, angle = view.angle }, w, h)
+        sig[#sig + 1] = ("%d,%d,%d,%d"):format(x1, x2, y1, y2)
+        for tx = math.max(0, x1), math.min(63, x2) do
+            for ty = math.max(0, y1), math.min(63, y2) do
+                local id = list[tx * 100 + ty]
+                if id then wanted[c * 10000 + tx * 100 + ty] = id end
             end
         end
     end
-end
-
--- A continent's classic map, for far views: its art tiles, laid over the world rectangle the map covers.
-local artCache = {}
-local function continentArt(c)
-    if artCache[c] ~= nil then return artCache[c] end
-    local map = ns.CONTINENT_MAPS[c]
-    local art = false
-    if map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayerTextures then
-        local ok, layers = pcall(C_Map.GetMapArtLayers, map)
-        local layer = ok and layers and layers[1]
-        local ok2, files = pcall(C_Map.GetMapArtLayerTextures, map, 1)
-        local nw, se = ns.PointFromMap(map, 0, 0), ns.PointFromMap(map, 1, 1)
-        if layer and ok2 and files and #files > 0 and nw and se and nw.c == c then
-            art = { layer = layer, files = files, nw = nw, se = se }
-        end
-    end
-    artCache[c] = art
-    return art
-end
-
-local function drawArt(c, wanted)
-    local art = continentArt(c)
-    if not art then return end
-    local o = ATLAS[c]
-    local layer = art.layer
-    local cols = math.ceil(layer.layerWidth / layer.tileWidth)
-    -- yards per map pixel: the map's world rectangle over its size in pixels
-    local ypxX = (art.nw.x - art.se.x) / layer.layerHeight
-    local ypxY = (art.nw.y - art.se.y) / layer.layerWidth
-    for i, file in ipairs(art.files) do
-        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-        local t = texture(("a%d:%d"):format(c, i), wanted)
-        if t.fileID ~= file then
-            t:SetTexture(file)
-            t:SetTexCoord(0, 1, 0, 1)
-            t.fileID = file
-        end
-        local w, h = layer.tileWidth * ypxY, layer.tileHeight * ypxX
-        local cx = art.nw.x - (row + 0.5) * layer.tileHeight * ypxX
-        local cy = art.nw.y - (col + 0.5) * layer.tileWidth * ypxY
-        place(t, cx + o.x, cy + o.y, w, h)
-    end
+    return wanted, table.concat(sig, ";")
 end
 
 local function drawWorld(w, h)
-    local wanted = {}
-    local far = TILE * view.scale < TILE_MIN_PX
-    for _, c in ipairs(CONTINENTS) do
-        if far then drawArt(c, wanted) else drawTiles(c, w, h, wanted) end
-    end
-    for key, t in pairs(textures) do
-        if not wanted[key] then
-            t:Hide()
-            textures[key] = nil
-            spare[#spare + 1] = t
+    local canvas = screen.canvas
+    local turn = view.angle ~= 0 and TILE * view.scale >= HEADING_MIN_PX
+    if not turn and view.angle ~= 0 then view.angle = 0 end -- too far out to turn: north up
+    if turn then
+        -- heading up: every tile in view placed and turned around its own center, in screen pixels
+        turning, unit, lastRange = true, nil, nil
+        canvas:SetScale(1)
+        canvas:ClearAllPoints()
+        canvas:SetPoint("CENTER", screen.map, "CENTER", 0, 0)
+        local wanted = showRange(w, h)
+        for key, id in pairs(wanted) do
+            local t = tileTexture(key, id)
+            local sx, sy = ns.ViewToScreen(view, tileCenter(key))
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", canvas, "CENTER", sx, sy)
+            t:SetSize(TILE * view.scale + 1, TILE * view.scale + 1)
+            t:SetRotation(view.angle)
+            t:Show()
         end
+        for key in pairs(shown) do if not wanted[key] then tileTex[key]:Hide() end end
+        shown = wanted
+        return
     end
+    local k = unit and view.scale / unit
+    if turning or not k or k < 0.5 or k > 2 then
+        turning, unit, lastRange = false, view.scale, nil
+        k = 1
+        for _, t in pairs(tileTex) do placeStill(t) end
+    end
+    canvas:SetScale(k)
+    canvas:ClearAllPoints()
+    canvas:SetPoint("CENTER", screen.map, "CENTER", view.y * unit, -view.x * unit) -- minus the center's east, north
+    local wanted, sig = showRange(w, h)
+    if sig == lastRange then return end
+    lastRange = sig
+    for key, id in pairs(wanted) do
+        local t = tileTex[key]
+        if not t then
+            t = tileTexture(key, id)
+            placeStill(t)
+        end
+        t:Show()
+    end
+    for key in pairs(shown) do if not wanted[key] then tileTex[key]:Hide() end end
+    shown = wanted
 end
 
 local function screenOf(p)
@@ -475,6 +478,9 @@ local function create()
     end)
     map:SetScript("OnMouseUp", function() dragging = nil end)
     screen.map = map
+    local canvas = CreateFrame("Frame", nil, map)
+    canvas:SetSize(1, 1)
+    screen.canvas = canvas
     local overlay = CreateFrame("Frame", nil, map)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(map:GetFrameLevel() + 5)

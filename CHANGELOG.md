@@ -10,8 +10,8 @@
 - New: the route drawn on the world map; Alt-click the map to add a stop.
 - New: `NavegaoAPI` for other addons.
 - New: Navegao's window (`/navegao`): its own map on top and the route under it (what to do now, the time left, the
-  legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles and,
-  zoomed far out, from the classic continent maps; follows you north up or heading up, drag to explore, zoom with no
+  legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles at any
+  zoom; follows you north up or heading up, drag to explore, zoom with no
   limit, Alt-click to add a stop.
 - New: the "Show" drop-down puts on Navegao's map what the game's map shows: quests in your log, flight masters,
   points of interest, dungeon entrances, your group, the map pin and your corpse.

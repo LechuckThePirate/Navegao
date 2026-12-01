@@ -14,7 +14,7 @@ hearthstone included, through as many stops as you like, in the order you choose
 - **The route on the world map**: on foot in gold, flights in blue through every stop, the hearthstone in violet.
 - **One window** (`/navegao`): the sat-nav's own map on top, the route under it (what to do now, the time left, the
   legs, the stops to reorder). The map is the whole world, both continents side by side, drawn from the game's minimap
-  tiles and, zoomed far out, from each continent's classic map. It follows you, north up or turning with you; drag it
+  tiles, near or far. It follows you, north up or turning with you; drag it
   to look around, zoom as far in or out as you like, Alt-click to add a stop.
 - **What the game's map shows, on yours**: quests in your log, flight masters (known and not), points of interest,
   dungeon entrances, your group, the map pin, your corpse; pick them in the "Show" drop-down.

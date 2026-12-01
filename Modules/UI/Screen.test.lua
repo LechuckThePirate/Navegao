@@ -24,7 +24,7 @@ describe("Screen", function()
     end
 
     local function shownTiles(s)
-        return WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map and f.fileID and f:IsShown() end)
+        return WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas and f.fileID and f:IsShown() end)
     end
 
     describe("geometry", function()
@@ -82,19 +82,21 @@ describe("Screen", function()
         assert.is_true(#tiles >= 9)
         local mine = WowMock.Find(function(f) return f.fileID == 500000 + 33 * 100 + 33 and f:IsShown() end)
         assert.are.equal(500000 + 3333, mine._set.SetTexture[1])
-        -- tile 33_33's center is at world (-800, -800): 200 yards north and 200 west of the player
+        -- tile 33_33's center is at world (-800, -800): 200 yards north and 200 west of the player; the tile hangs
+        -- from the canvas, which is moved and scaled
         local scale = ns.Screen_View().scale
-        local p = mine._set.SetPoint
-        assert.near(-200 * scale, p[4], 1e-6)
-        assert.near(200 * scale, p[5], 1e-6)
+        local p, c = mine._set.SetPoint, s.canvas._set.SetPoint
+        local k = s.canvas:GetScale()
+        assert.near(-200 * scale, (p[4] + c[4]) * k, 1e-6)
+        assert.near(200 * scale, (p[5] + c[5]) * k, 1e-6)
     end)
 
     it("reuses the tiles' textures as the player moves", function()
         local s = open()
-        local before = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map end)
+        local before = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas end)
         StandAt(0.9, 0.9)
         ns.Screen_Update()
-        local after = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map end)
+        local after = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas end)
         assert.is_true(after - before <= 12)
     end)
 
@@ -214,25 +216,34 @@ describe("Screen", function()
             assert.are.equal(2, #lines) -- the jump home, then the walk
         end)
 
-        it("zoomed far out, draws each continent from its classic map instead of thousands of tiles", function()
-            WowMock.maps[1415] = { name = "Eastern Kingdoms", mapType = 2, c = 0, top = 0, left = 0, h = 2000, w = 2000 }
-            C_Map.GetMapArtLayers = function()
-                return { { layerWidth = 512, layerHeight = 512, tileWidth = 256, tileHeight = 256 } }
-            end
-            C_Map.GetMapArtLayerTextures = function(map) return map == 1415 and { 11, 12, 13, 14 } or {} end
+        it("zoomed far out, still draws the minimap tiles, moving and scaling the canvas instead of each tile", function()
             local s = open()
             for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
-            local art = WowMock.FindAll(function(f) return f._kind == "Texture" and f.fileID and f.fileID < 100 and f:IsShown() end)
-            assert.are.equal(4, #art)
-            assert.is_nil(WowMock.Find(function(f) return f.fileID and f.fileID > 500000 and f:IsShown() end))
-            -- art tile 1 is the map's north-west quarter: 1000 x 1000 yards centered at world (-500, -500)
-            local t = WowMock.Find(function(f) return f.fileID == 11 end)
-            local view = ns.Screen_View()
-            local sx, sy = ns.ViewToScreen(view, -500, -500)
-            assert.near(sx, t._set.SetPoint[4], 1e-6)
-            assert.near(sy, t._set.SetPoint[5], 1e-6)
-            assert.near(1000 * view.scale + 1, t._w, 1e-6)
-            C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = nil, nil
+            assert.is_true(#shownTiles(s) >= 36) -- every test tile in view
+            local k = s.canvas:GetScale()
+            assert.is_true(k >= 0.5 and k <= 2)
+            -- panning moves only the canvas: the tile keeps its place on it
+            local tile = WowMock.Find(function(f) return f.fileID == 503333 end)
+            local placed = { tile._set.SetPoint[4], tile._set.SetPoint[5] }
+            local canvasBefore = s.canvas._set.SetPoint[4]
+            WowMock.cursor = { 0, 0 }
+            s.map._scripts.OnMouseDown(s.map, "LeftButton")
+            WowMock.cursor = { 30, 0 }
+            Elapse(0.05)
+            s.map._scripts.OnMouseUp(s.map, "LeftButton")
+            assert.are.same(placed, { tile._set.SetPoint[4], tile._set.SetPoint[5] })
+            assert.are_not.equal(canvasBefore, s.canvas._set.SetPoint[4])
+        end)
+
+        it("far out, heading up gives way to north up", function()
+            local s = open()
+            WowMock.facing = 1
+            s.controls.heading:Click()
+            ns.Screen_Update()
+            assert.are.equal(-1, ns.Screen_View().angle)
+            for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
+            assert.are.equal(0, ns.Screen_View().angle)
+            assert.are.equal(1, s.player.arrow._set.SetRotation[1])
         end)
     end)
 end)
