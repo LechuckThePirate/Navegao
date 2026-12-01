@@ -42,8 +42,9 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Data/Forever/Steep.lua` and `RoadGrid.lua` are **generated** by `node tools/terrain_slopes.mjs fetch|build` and
   `node tools/terrain_roads.mjs fetch|build [--picture]` from the client's terrain (root and `_tex0` ADT files at
   wago.tools, one a second, about an hour each; only a small mask per tile is kept, in `tools/local/terrain/`, so a
-  rebuild needs no new download). Road textures are matched by name (`ROAD_TEXTURES`); zones whose roads are plain
-  dirt (the Hinterlands, the Badlands...) have none yet.
+  rebuild needs no new download). Road textures are matched by name (`ROAD_TEXTURES`, picked by eye with
+  `tools/local/trail_census.mjs`); textures that are also a zone's ground (`PAINTED_ROADS`: the Hinterlands', Arathi's)
+  count only where painted over another ground and as thin lines (`<continent>_layers/` keeps the ground apart).
 - `Data/Forever/Taxi.lua` is **generated** by `node tools/wago_taxi.mjs [--build X]` from the client's TaxiNodes,
   TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`), boats and zeppelins included (the paths between no
   two flight masters that stop at two docks or more; `TRANSPORT_KINDS` names the zeppelins and the Alliance's boats).

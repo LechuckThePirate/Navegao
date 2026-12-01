@@ -3,10 +3,12 @@
 // yards), which textures are painted and how strongly (64 x 64 alpha cells). Textures whose name says road
 // (ROAD_TEXTURES) make a mask, and the chunks the mask runs through are the road chunks (the grid the planner walks). Node 18+.
 //
-//   node tools/terrain_roads.mjs fetch [--continent 0|1]    downloads each tile's _tex0.adt from wago.tools (one a
-//                                                            second), keeps the masks of its CANDIDATES textures
-//                                                            (tools/local/terrain/<continent>_tex/), deletes the file;
-//                                                            resumes where it stopped
+//   node tools/terrain_roads.mjs fetch [--continent 0|1] [--first regex]
+//                                                            downloads each tile's _tex0.adt from wago.tools (one a
+//                                                            second), keeps the masks of its CANDIDATES textures, the
+//                                                            ground apart (tools/local/terrain/<continent>_layers/),
+//                                                            deletes the file; resumes where it stopped; --first: the
+//                                                            tiles with such a texture before the rest
 //   node tools/terrain_roads.mjs build [--picture]           Data/Forever/RoadGrid.lua from the masks (and a picture
 //                                                            of the roads per continent, tools/local/terrain/roads_<c>.png)
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -23,6 +25,8 @@ const THRESHOLD = 110; // alpha (0-255) a road texture needs to count
 // Plaguelands' (checked by eye: thin lines that branch, tools/local/trail_census.mjs). Not the Hinterlands' or Arathi's
 // dirt: the zone's own ground over half of it, a road on it can't be told from the rest.
 const ROAD_TEXTURES = /cobblestone(base|2|f)?_s|road|footprint|stonetalonsand|badlandssand_s|winterspringdirt|westplaguedbasedirt/;
+// Roads only where painted over another ground: textures that are also a zone's ground elsewhere.
+const PAINTED_ROADS = /aeriepeaksrockymudbase|arathihighlandsdirt/;
 // The textures each tile keeps a mask of (tools/local/terrain/<continent>_tex/), so trying another as a road needs no
 // new download: every kind of road, path, dirt, sand, gravel, mud...
 const CANDIDATES = /road|cobble|brick|street|path|footprint|dirt|sand|gravel|smooth|mud|track/;
@@ -80,7 +84,8 @@ async function nameOf(fdid) {
     return name;
 }
 
-// A tile's masks of every candidate texture: { name: base64 of (16 * PX)^2 bits }, the ones painted somewhere only.
+// A tile's masks of every candidate texture: { name: base64 of (16 * PX)^2 bits }, the ones painted somewhere only:
+// where it is painted over another (`name`) apart from where it is a chunk's ground (`name|base`, the whole chunk).
 async function candidatesOf(buf) {
     const tex = parseTex0(buf);
     const side = 16 * PX, B = 64 / PX;
@@ -92,7 +97,8 @@ async function candidatesOf(buf) {
         ch.layers.forEach((l, li) => {
             const name = nameAt[l.tex];
             if (!name || !CANDIDATES.test(name)) return;
-            const m = masks[name] || (masks[name] = new Uint8Array(side * side));
+            const k = li > 0 ? name : `${name}|base`;
+            const m = masks[k] || (masks[k] = new Uint8Array(side * side));
             for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) {
                 let a = 255;
                 if (li > 0) {
@@ -114,22 +120,79 @@ async function candidatesOf(buf) {
     return out;
 }
 
-// A tile's road mask from its kept candidate masks: those of the road textures, put together.
+// A tile's road mask from its kept candidate masks: those of the road textures, put together; of PAINTED_ROADS only
+// where painted over another ground (kept apart since the second download, `_layers`).
 function roadMaskOf(candidates) {
     const side = 16 * PX;
     const mask = new Uint8Array(side * side);
-    for (const [name, b64] of Object.entries(candidates)) {
-        if (!ROAD_TEXTURES.test(name)) continue;
+    const painted = new Uint8Array(side * side);
+    for (const [key, b64] of Object.entries(candidates)) {
+        const [name, base] = key.split("|");
+        const road = ROAD_TEXTURES.test(name), paint = !base && PAINTED_ROADS.test(name);
+        if (!(road || paint)) continue;
         const bits = Buffer.from(b64, "base64");
-        for (let i = 0; i < mask.length; i++) if (bits[i >> 3] & (1 << (i & 7))) mask[i] = 1;
+        const into = road ? mask : painted;
+        for (let i = 0; i < mask.length; i++) if (bits[i >> 3] & (1 << (i & 7))) into[i] = 1;
     }
+    const lines = thinLines(painted, side);
+    for (let i = 0; i < mask.length; i++) if (lines[i]) mask[i] = 1;
     return mask;
 }
 
-async function fetchContinent(c) {
-    const dir = `${CACHE}/${CONTINENTS[c].folder}_tex`;
+// What of a mask is thin lines: less the patches it covers whole (a square of OPEN_RADIUS round a pixel fits in
+// them: a morphological opening), and less the specks left (fewer than MIN_LINE pixels together). A road painted
+// over another ground stays; the ground's ragged edges and patches go.
+const OPEN_RADIUS = 2, MIN_LINE = 60;
+function thinLines(m, side) {
+    const at = (a, x, y) => (x < 0 || y < 0 || x >= side || y >= side ? 1 : a[y * side + x]); // off the tile: set
+    const eroded = new Uint8Array(side * side), opened = new Uint8Array(side * side);
+    const r = OPEN_RADIUS;
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+        let all = m[y * side + x];
+        for (let dy = -r; all && dy <= r; dy++) for (let dx = -r; all && dx <= r; dx++) if (!at(m, x + dx, y + dy)) all = 0;
+        eroded[y * side + x] = all;
+    }
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+        if (!eroded[y * side + x]) continue;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < side && ny < side) opened[ny * side + nx] = 1;
+        }
+    }
+    const thin = new Uint8Array(side * side);
+    for (let i = 0; i < thin.length; i++) thin[i] = m[i] && !opened[i] ? 1 : 0;
+    // the specks: pieces (8-connected) under MIN_LINE pixels
+    const seen = new Uint8Array(side * side);
+    for (let i = 0; i < thin.length; i++) {
+        if (!thin[i] || seen[i]) continue;
+        const piece = [i];
+        seen[i] = 1;
+        for (let k = 0; k < piece.length; k++) {
+            const x = piece[k] % side, y = (piece[k] - x) / side;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                const nx = x + dx, ny = y + dy, j = ny * side + nx;
+                if (nx >= 0 && ny >= 0 && nx < side && ny < side && thin[j] && !seen[j]) { seen[j] = 1; piece.push(j); }
+            }
+        }
+        if (piece.length < MIN_LINE) for (const j of piece) thin[j] = 0;
+    }
+    return thin;
+}
+
+// Fetches every tile again into `<continent>_layers/` (the masks with the ground apart); `first`: the tiles whose
+// first download has a texture matching it go first.
+async function fetchContinent(c, first) {
+    const dir = `${CACHE}/${CONTINENTS[c].folder}_layers`, old = `${CACHE}/${CONTINENTS[c].folder}_tex`;
     mkdirSync(dir, { recursive: true });
     const tiles = await tilesOf(c);
+    if (first) {
+        const wanted = (t) => {
+            const f = `${old}/${t.x}_${t.y}.json`;
+            return existsSync(f) && Object.keys(JSON.parse(readFileSync(f, "utf8"))).some((n) => first.test(n)) ? 0 : 1;
+        };
+        const rank = new Map(tiles.map((t) => [t, wanted(t)]));
+        tiles.sort((a, b) => rank.get(a) - rank.get(b));
+    }
     let done = 0;
     for (const t of tiles) {
         const out = `${dir}/${t.x}_${t.y}.json`;
@@ -146,7 +209,9 @@ async function fetchContinent(c) {
 const cmd = process.argv[2];
 const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : [0, 1];
 if (cmd === "fetch") {
-    for (const c of only) await fetchContinent(c);
+    const fi = process.argv.indexOf("--first");
+    const first = fi > 0 ? new RegExp(process.argv[fi + 1]) : null;
+    for (const c of only) await fetchContinent(c, first);
     console.log("fetched");
 } else if (cmd === "build") {
     // the chunks (33.3 yards) a road runs through: at least ROAD_PIXELS of the chunk's mask pixels, as rows of bits in
@@ -165,15 +230,18 @@ if (cmd === "fetch") {
     out.push("ns.ROAD_GRID = {");
     for (const c of only) {
         // each tile's road mask: from its candidate masks when kept, else from the road mask of the first download
-        const dir = `${CACHE}/${CONTINENTS[c].folder}`, texDir = `${dir}_tex`;
+        // (the newest download of each tile: `_layers`, else `_tex`)
+        const dir = `${CACHE}/${CONTINENTS[c].folder}`;
         const byTile = new Map();
         for (const n of existsSync(dir) ? readdirSync(dir) : []) {
             const m = n.match(/^(\d+)_(\d+)\.mask$/);
             if (m) byTile.set(`${m[1]}_${m[2]}`, { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) });
         }
-        for (const n of existsSync(texDir) ? readdirSync(texDir) : []) {
-            const m = n.match(/^(\d+)_(\d+)\.json$/);
-            if (m) byTile.set(`${m[1]}_${m[2]}`, { x: +m[1], y: +m[2], data: roadMaskOf(JSON.parse(readFileSync(`${texDir}/${n}`, "utf8"))) });
+        for (const texDir of [`${dir}_tex`, `${dir}_layers`]) {
+            for (const n of existsSync(texDir) ? readdirSync(texDir) : []) {
+                const m = n.match(/^(\d+)_(\d+)\.json$/);
+                if (m) byTile.set(`${m[1]}_${m[2]}`, { x: +m[1], y: +m[2], data: roadMaskOf(JSON.parse(readFileSync(`${texDir}/${n}`, "utf8"))) });
+            }
         }
         const tiles = [...byTile.values()].filter((t) => t.data.some((v) => v)); // only tiles with a road: outside the
         // box, none (and far-off islands of the developers' don't stretch it)
