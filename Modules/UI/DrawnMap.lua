@@ -109,6 +109,40 @@ function ns.ZoneLabels(c)
     return out
 end
 
+local subzonesCache = {}
+-- The subzones of continent c (the places drawn on the zone maps, which go when the drawn map fades out): { area =
+-- AreaTable id, name (the client's), x, y (the middle of its piece, world yards), size }, the biggest piece of each.
+function ns.SubzoneLabels(c)
+    if subzonesCache[c] then return subzonesCache[c] end
+    local best = {}
+    for map, list in pairs(ns.MAP_OVERLAYS or {}) do
+        local nw, se = ns.PointFromMap(map, 0, 0), ns.PointFromMap(map, 1, 1)
+        if nw and se and nw.c == c and se.c == c then
+            local lw, lh = layerSize(map)
+            local ewYards, nsYards = (nw.y - se.y) / lw, (nw.x - se.x) / lh
+            for _, o in ipairs(list) do
+                local area = o[5]
+                local size = o[1] * ewYards * o[2] * nsYards
+                if area and area > 0 and not (best[area] and best[area].size >= size) then
+                    best[area] = { area = area, size = size,
+                        x = nw.x - (o[4] + o[2] / 2) * nsYards, y = nw.y - (o[3] + o[1] / 2) * ewYards }
+                end
+            end
+        end
+    end
+    local out = {}
+    for area, l in pairs(best) do
+        local name = C_Map.GetAreaInfo and C_Map.GetAreaInfo(area)
+        if name and name ~= "" then
+            l.name = name
+            out[#out + 1] = l
+        end
+    end
+    table.sort(out, function(p, q) return p.area < q.area end)
+    subzonesCache[c] = out
+    return out
+end
+
 -- The zone the player is in (uiMapID), as the game says.
 function ns.PlayerZone()
     return C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
@@ -151,5 +185,5 @@ end
 
 -- Forgets what was worked out (the tests).
 function ns.DrawnMap_Reset()
-    piecesCache, labelsCache, highlights = {}, {}, {}
+    piecesCache, labelsCache, highlights, subzonesCache = {}, {}, {}, {}
 end

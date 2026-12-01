@@ -121,5 +121,31 @@ describe("DrawnMap", function()
             ns.Screen_Update()
             assert.are.equal(2, #WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end))
         end)
+
+        it("closer in, where the minimap shows, the places drawn on the map get names of their own", function()
+            zones()
+            -- two places, far from the zone's name (at the middle of both)
+            ns.MAP_OVERLAYS = { [100] = { { 128, 128, 0, 0, 77, { 11 } }, { 128, 128, 600, 500, 78, { 12 } } } }
+            C_Map.GetAreaInfo = function(area) return ({ [77] = "Goldmine", [78] = "Mill" })[area] end
+            local function subzones()
+                local out = {}
+                for _, f in ipairs(WowMock.FindAll(function(f) return f.area and f.text and f:IsShown() end)) do
+                    out[#out + 1] = f.text._text
+                end
+                return out
+            end
+            open(2000)
+            local names = subzones()
+            table.sort(names)
+            assert.are.same({ "Goldmine", "Mill" }, names)
+            assert.are.equal(1, WowMock.Find(function(f) return f.area and f:IsShown() end):GetAlpha())
+            ns.Screen_View().scale = 400 / 3750 -- halfway: fading as the drawn map, with its own, fades in
+            ns.Screen_Update()
+            assert.near(0.5, WowMock.Find(function(f) return f.area and f:IsShown() end):GetAlpha(), 1e-9)
+            ns.Screen_View().scale = 400 / 6000 -- the drawn map alone: its own names
+            ns.Screen_Update()
+            assert.are.same({}, subzones())
+            C_Map.GetAreaInfo = nil
+        end)
     end)
 end)

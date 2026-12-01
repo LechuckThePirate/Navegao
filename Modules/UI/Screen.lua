@@ -407,19 +407,28 @@ end
 local LABELS_FROM = 1800
 local labels = {}
 local LABEL_GAP = 4 -- pixels kept clear round each name
+-- Also the subzones' names (the places the drawn map has written on it, DrawnMap.lua) while the minimap shows: they
+-- fade as the drawn map, with its own, fades in.
 local function drawLabels(w, h)
     local n = 0
     local placed = {} -- the boxes of the names shown so far: { left, right, bottom, top }
-    if w / view.scale >= LABELS_FROM then
-        local mine = ns.PlayerZone()
-        -- the player's zone first, then the biggest: a name that would overlap one already shown is left out, so
-        -- zooming out shows the main ones and zooming in brings the rest as room is made
-        local wanted = {}
-        for _, c in ipairs(continentsInView(w, h)) do
-            for _, z in ipairs(ns.ZoneLabels(c)) do wanted[#wanted + 1] = { c = c, z = z } end
+    local span = w / view.scale
+    local subzones = math.max(0, math.min(1, (DRAWN_FULL - span) / (DRAWN_FULL - DRAWN_FROM)))
+    local mine = ns.PlayerZone()
+    -- the player's zone first, then the zones, then the subzones, the biggest first: a name that would overlap one
+    -- already shown is left out, so zooming out shows the main ones and zooming in brings the rest as room is made
+    local wanted = {}
+    for _, c in ipairs(continentsInView(w, h)) do
+        if span >= LABELS_FROM then
+            for _, z in ipairs(ns.ZoneLabels(c)) do wanted[#wanted + 1] = { c = c, z = z, rank = z.zone == mine and 0 or 1 } end
         end
+        if subzones > 0 then
+            for _, z in ipairs(ns.SubzoneLabels(c)) do wanted[#wanted + 1] = { c = c, z = z, rank = 2 } end
+        end
+    end
+    if #wanted > 0 then
         table.sort(wanted, function(p, q)
-            if (p.z.zone == mine) ~= (q.z.zone == mine) then return p.z.zone == mine end
+            if p.rank ~= q.rank then return p.rank < q.rank end
             return p.z.size > q.z.size
         end)
         for _, item in ipairs(wanted) do
@@ -438,6 +447,7 @@ local function drawLabels(w, h)
                     f.text:SetShadowOffset(1, -1)
                     labels[n] = f
                 end
+                f.text:SetFontObject(item.rank == 2 and "GameFontHighlightSmall" or "GameFontNormal")
                 f.text:SetText(z.name)
                 local half, tall = f.text:GetStringWidth() / 2 + LABEL_GAP, f.text:GetStringHeight() / 2 + LABEL_GAP
                 local box = { sx - half, sx + half, sy - tall, sy + tall }
@@ -447,8 +457,14 @@ local function drawLabels(w, h)
                 end
                 if free then
                     placed[#placed + 1] = box
-                    if z.zone == mine then f.text:SetTextColor(1, 1, 1) else f.text:SetTextColor(1, 0.82, 0) end
-                    f.zone = z.zone
+                    if item.rank == 2 then
+                        f.text:SetTextColor(0.95, 0.9, 0.75)
+                        f:SetAlpha(subzones)
+                    else
+                        if z.zone == mine then f.text:SetTextColor(1, 1, 1) else f.text:SetTextColor(1, 0.82, 0) end
+                        f:SetAlpha(1)
+                    end
+                    f.zone, f.area = z.zone, z.area
                     f:ClearAllPoints()
                     f:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
                     f:Show()
