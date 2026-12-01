@@ -1,20 +1,18 @@
 local _, ns = ...
 
--- The game's drawn map, laid over the world for Navegao's map (Screen.lua) to show when zoomed out, and the zones
--- themselves: where their borders run and where their names go.
+-- The game's drawn map, laid over the world for Navegao's map (Screen.lua) to show when zoomed out, and the zones:
+-- where their names go and the shape of the player's.
 --
 -- The drawn map: each zone's map is a parchment with one piece per subzone on it (Data/<Flavor>/Overlays.lua, the
 -- pieces exploring reveals), cut to the land's shape with clear edges. Each piece is placed where its zone map puts it
 -- in the world, so it falls exactly over the minimap tiles; the parchment itself is left out, so the land floats on
 -- the sea with the drawn coasts.
 --
--- The zones: the client tells which zone is at any spot of its continent's map (C_Map.GetMapInfoAtPosition). Asked
--- once over a grid of the continent (RASTER cells a side, CELLS_PER_FRAME at a time), the
--- answers give each zone's cells: borders run between cells of two zones, a zone's name goes at the middle of its
--- cells. The grid is kept (NavegaoDB.zoneGrid) until the client's build changes.
+-- The zones: a zone's name goes at the middle of its pieces (or of its map, for one with none). Its shape is the
+-- texture the game lights it with on the continent's map when the mouse is over it (C_Map.GetMapHighlightInfoAtPosition),
+-- placed where that texture goes on the continent. (Which zone the client says is at a spot of the continent's map
+-- goes by rectangles that overlap: no good for borders, only for finding a spot that is surely the zone's.)
 
-local RASTER = 240        -- cells along each side of a continent's map
-local CELLS_PER_FRAME = 2400 -- ten rows: about a second in all, the first time only
 local TILE = 256           -- a piece's texture tiles
 
 ------------------------------------------------------------------------------------------------- the drawn pieces
@@ -68,185 +66,90 @@ function ns.DrawnPieces(c)
     return out
 end
 
-------------------------------------------------------------------------------------------------- the zones' grid
+------------------------------------------------------------------------------------------------- the zones
 
-local grids = {}     -- [c] = { rows = { { zone of each cell } }, nw, se }, once built
-local building = {}  -- [c] = { row, rows, map, nw, se } while being built
-local function gridKey()
-    return (ns.TAXI_BUILD or "?") .. ":" .. RASTER
-end
-
-local function restore(c)
-    local saved = ns.db and ns.db.zoneGrid
-    if not (saved and saved.key == gridKey() and saved[c]) then return nil end
-    -- saved row by row as runs: { zone, count, zone, count, ... }
-    local rows = {}
-    for r, runs in ipairs(saved[c].rows) do
-        local row = {}
-        for i = 1, #runs, 2 do
-            for _ = 1, runs[i + 1] do row[#row + 1] = runs[i] end
-        end
-        rows[r] = row
-    end
-    return { rows = rows, nw = saved[c].nw, se = saved[c].se }
-end
-
-local function save(c, grid)
-    if not ns.db then return end
-    if not (ns.db.zoneGrid and ns.db.zoneGrid.key == gridKey()) then ns.db.zoneGrid = { key = gridKey() } end
-    local rows = {}
-    for r, row in ipairs(grid.rows) do
-        local runs, last, count = {}, nil, 0
-        for _, zone in ipairs(row) do
-            if zone == last then
-                count = count + 1
-            else
-                if last then runs[#runs + 1], runs[#runs + 2] = last, count end
-                last, count = zone, 1
-            end
-        end
-        if last then runs[#runs + 1], runs[#runs + 2] = last, count end
-        rows[r] = runs
-    end
-    ns.db.zoneGrid[c] = { rows = rows, nw = grid.nw, se = grid.se }
-end
-
-local builder = CreateFrame("Frame")
-builder:Hide()
-builder:SetScript("OnUpdate", function(self)
-    local any = false
-    for c, b in pairs(building) do
-        any = true
-        local done = 0
-        while b.row <= RASTER and done < CELLS_PER_FRAME do
-            local row = {}
-            local v = (b.row - 0.5) / RASTER
-            for col = 1, RASTER do
-                local info = C_Map.GetMapInfoAtPosition(b.map, (col - 0.5) / RASTER, v)
-                local zone = info and info.mapID ~= b.map and info.mapID or 0
-                row[col] = zone
-            end
-            b.rows[b.row] = row
-            b.row = b.row + 1
-            done = done + RASTER
-        end
-        if b.row > RASTER then
-            building[c] = nil
-            grids[c] = { rows = b.rows, nw = b.nw, se = b.se }
-            save(c, grids[c])
-            if ns.Screen_ZonesReady then ns.Screen_ZonesReady(c) end
-        end
-    end
-    if not any then self:Hide() end
-end)
-
--- The grid of continent c, or nil while it is being built (it starts then, and Screen_ZonesReady says when done).
-function ns.ZoneGrid(c)
-    if grids[c] then return grids[c] end
-    local restored = restore(c)
-    if restored then
-        grids[c] = restored
-        return restored
-    end
-    if building[c] or not C_Map.GetMapInfoAtPosition then return nil end
-    local map = ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[c]
-    local nw, se = map and ns.PointFromMap(map, 0, 0), map and ns.PointFromMap(map, 1, 1)
-    if not (nw and se) then return nil end
-    building[c] = { row = 1, rows = {}, map = map, nw = { x = nw.x, y = nw.y }, se = { x = se.x, y = se.y } }
-    builder:Show()
-    return nil
-end
-
--- A point of the continent's map grid (u across, v down, 0-1) in world yards.
-local function gridPoint(grid, u, v)
-    return grid.nw.x + (grid.se.x - grid.nw.x) * v, grid.nw.y + (grid.se.y - grid.nw.y) * u
-end
-
-local bordersCache = {}
--- The borders between zones of continent c: { x1, y1, x2, y2 (world yards), a, b (the zones on each side) }, runs of
--- cell edges joined into straight lines. Empty until the grid is ready.
-function ns.ZoneBorders(c)
-    if bordersCache[c] then return bordersCache[c] end
-    local grid = ns.ZoneGrid(c)
-    if not grid then return {} end
-    local rows, out = grid.rows, {}
-    local function add(u1, v1, u2, v2, a, b)
-        local x1, y1 = gridPoint(grid, u1, v1)
-        local x2, y2 = gridPoint(grid, u2, v2)
-        out[#out + 1] = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, a = a, b = b }
-    end
-    -- between columns col and col + 1: vertical runs
-    for col = 1, RASTER - 1 do
-        local start, pa, pb
-        for r = 1, RASTER + 1 do
-            local a, b = rows[r] and rows[r][col], rows[r] and rows[r][col + 1]
-            local edge = a and b and a ~= 0 and b ~= 0 and a ~= b
-            if start and not (edge and a == pa and b == pb) then
-                add(col / RASTER, (start - 1) / RASTER, col / RASTER, (r - 1) / RASTER, pa, pb)
-                start = nil
-            end
-            if edge and not start then start, pa, pb = r, a, b end
-        end
-    end
-    -- between rows r and r + 1: horizontal runs
-    for r = 1, RASTER - 1 do
-        local start, pa, pb
-        for col = 1, RASTER + 1 do
-            local a, b = rows[r][col], rows[r + 1][col]
-            local edge = a and b and a ~= 0 and b ~= 0 and a ~= b
-            if start and not (edge and a == pa and b == pb) then
-                add((start - 1) / RASTER, r / RASTER, (col - 1) / RASTER, r / RASTER, pa, pb)
-                start = nil
-            end
-            if edge and not start then start, pa, pb = col, a, b end
-        end
-    end
-    bordersCache[c] = out
+-- The zone maps of continent c (uiMapIDs).
+local function zonesOf(c)
+    local continent = ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[c]
+    if not (continent and C_Map.GetMapChildrenInfo) then return {} end
+    local ok, list = pcall(C_Map.GetMapChildrenInfo, continent, Enum.UIMapType.Zone, true)
+    local out = {}
+    for _, info in ipairs(ok and list or {}) do out[#out + 1] = info.mapID end
     return out
 end
 
 local labelsCache = {}
--- Where each zone of continent c has its name: { zone = uiMapID, name, x, y (world yards) }, at the middle of its cells.
+-- Where each zone of continent c has its name: { zone = uiMapID, name, x, y (world yards), size (how big it is, to
+-- choose among names that would overlap) }: the middle of its drawn pieces, weighted by their size, or of its map.
 function ns.ZoneLabels(c)
     if labelsCache[c] then return labelsCache[c] end
-    local grid = ns.ZoneGrid(c)
-    if not grid then return {} end
-    local sums = {}
-    for r, row in ipairs(grid.rows) do
-        for col, zone in ipairs(row) do
-            if zone ~= 0 then
-                local s = sums[zone] or { u = 0, v = 0, n = 0 }
-                s.u, s.v, s.n = s.u + col, s.v + r, s.n + 1
-                sums[zone] = s
-            end
-        end
-    end
     local out = {}
-    for zone, s in pairs(sums) do
-        local info = C_Map.GetMapInfo(zone)
-        if info and info.name then
-            local x, y = gridPoint(grid, (s.u / s.n - 0.5) / RASTER, (s.v / s.n - 0.5) / RASTER)
-            out[#out + 1] = { zone = zone, name = info.name, x = x, y = y, cells = s.n }
-        end
+    local byMap = {}
+    for _, p in ipairs(ns.DrawnPieces(c)) do
+        local map = tonumber(p.key:match("^(%d+):"))
+        local s = byMap[map] or { x = 0, y = 0, area = 0 }
+        local area = p.w * p.h
+        s.x, s.y, s.area = s.x + p.x * area, s.y + p.y * area, s.area + area
+        byMap[map] = s
     end
-    table.sort(out, function(a, b) return a.zone < b.zone end)
+    for _, zone in ipairs(zonesOf(c)) do
+        local info = C_Map.GetMapInfo(zone)
+        local s = byMap[zone]
+        local x, y, size
+        if s and s.area > 0 then
+            x, y, size = s.x / s.area, s.y / s.area, s.area
+        else
+            local nw, se, mid = ns.PointFromMap(zone, 0, 0), ns.PointFromMap(zone, 1, 1), ns.PointFromMap(zone, 0.5, 0.5)
+            if mid and nw and se and mid.c == c then x, y, size = mid.x, mid.y, (nw.x - se.x) * (nw.y - se.y) * 0.25 end
+        end
+        if info and info.name and x then out[#out + 1] = { zone = zone, name = info.name, x = x, y = y, size = size } end
+    end
+    table.sort(out, function(p, q) return p.zone < q.zone end)
     labelsCache[c] = out
     return out
 end
 
--- The zone the player is in (uiMapID), as the grid says; nil when it can't tell.
-function ns.ZoneAt(p)
-    if not p then return nil end
-    local grid = ns.ZoneGrid(p.c)
-    if not grid then return nil end
-    local v = (p.x - grid.nw.x) / (grid.se.x - grid.nw.x)
-    local u = (p.y - grid.nw.y) / (grid.se.y - grid.nw.y)
-    local row = grid.rows[math.floor(v * RASTER) + 1]
-    local zone = row and row[math.floor(u * RASTER) + 1]
-    return zone ~= 0 and zone or nil
+-- The zone the player is in (uiMapID), as the game says.
+function ns.PlayerZone()
+    return C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
+end
+
+local highlights = {}
+-- The shape of a zone (uiMapID) on its continent: { c, file, u, v (how much of the texture it uses), x, y (its
+-- north-west corner, world yards), w, h (yards) }, or false when the client gives none.
+function ns.ZoneShape(zone)
+    if highlights[zone] ~= nil then return highlights[zone] end
+    highlights[zone] = false
+    if not (C_Map.GetMapHighlightInfoAtPosition and C_Map.GetMapInfoAtPosition) then return false end
+    local mid = ns.PointFromMap(zone, 0.5, 0.5)
+    local continent = mid and ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[mid.c]
+    if not continent then return false end
+    local cnw, cse = ns.PointFromMap(continent, 0, 0), ns.PointFromMap(continent, 1, 1)
+    if not (cnw and cse) then return false end
+    -- a spot of the continent's map that is surely this zone's: its middle, else the middle of its drawn pieces
+    local spots = { mid }
+    for _, l in ipairs(ns.ZoneLabels(mid.c)) do
+        if l.zone == zone then spots[#spots + 1] = ns.Point(mid.c, l.x, l.y) end
+    end
+    for _, p in ipairs(spots) do
+        local _, u, v = ns.MapFromPoint(p, continent)
+        local info = u and C_Map.GetMapInfoAtPosition(continent, u, v)
+        if info and info.mapID == zone then
+            local file, atlas, pu, pv, w, h, left, top = C_Map.GetMapHighlightInfoAtPosition(continent, u, v)
+            if file and file > 0 and not atlas and w and w > 0 and h and h > 0 then
+                local cw, ch = cnw.y - cse.y, cnw.x - cse.x -- the continent map's yards across and down
+                highlights[zone] = {
+                    c = mid.c, file = file, u = pu or 1, v = pv or 1,
+                    x = cnw.x - top * ch, y = cnw.y - left * cw, w = w * cw, h = h * ch,
+                }
+            end
+            break
+        end
+    end
+    return highlights[zone]
 end
 
 -- Forgets what was worked out (the tests).
 function ns.DrawnMap_Reset()
-    piecesCache, grids, building, bordersCache, labelsCache = {}, {}, {}, {}, {}
+    piecesCache, labelsCache, highlights = {}, {}, {}
 end

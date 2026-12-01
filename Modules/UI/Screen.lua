@@ -120,13 +120,10 @@ local HEADING_MIN_PX = 24 -- heading up only while a tile is at least this big
 -- The drawn map (DrawnMap.lua) takes over from the minimap as the map zooms out: from DRAWN_FROM yards across it
 -- shows over the tiles, fading in, and from DRAWN_FULL it alone shows (the tiles, thousands far out, are hidden).
 local DRAWN_FROM, DRAWN_FULL = 2500, 5000
-local BORDER = { 0.95, 0.86, 0.62, 0.6 }   -- between zones
-local MY_BORDER = { 1, 0.82, 0, 1 }        -- round the player's zone
-local BORDER_PX, MY_BORDER_PX = 1.5, 2.5
+local MY_ZONE = { 1, 0.82, 0, 0.35 } -- the player's zone, lit with its own shape (DrawnMap.lua, ns.ZoneShape)
 local tileTex = {}        -- [c * 10000 + X * 100 + Y] = texture
 local drawnTex = {}       -- [c] = { textures of the drawn pieces }, made the first time the continent is drawn far out
-local borderLines = {}    -- [c] = { lines between zones }, made once its zones are known
-local borderK, borderZone -- the canvas scale and the player's zone the borders were last drawn for
+local shapeZone           -- the zone whose shape is lit
 local continentsInView
 local shown = {}          -- the keys shown now
 local unit                -- canvas units per yard (nil: tiles to be placed again)
@@ -169,10 +166,17 @@ local function placeDrawn(t)
     t:SetSize(p.w * unit + seam, p.h * unit + seam)
 end
 
-local function placeBorder(l)
-    local s, o = l.segment, ATLAS[l.c]
-    l:SetStartPoint("CENTER", screen.canvas, -(s.y1 + o.y) * unit, (s.x1 + o.x) * unit)
-    l:SetEndPoint("CENTER", screen.canvas, -(s.y2 + o.y) * unit, (s.x2 + o.x) * unit)
+-- The player's zone lit with its shape: placed on the canvas like the pieces (its north-west corner, its size).
+local function placeShape()
+    local t, shape = screen.zoneShape, shapeZone and ns.ZoneShape(shapeZone)
+    if not shape then t:Hide() return end
+    local o = ATLAS[shape.c]
+    t:SetTexture(shape.file)
+    t:SetTexCoord(0, shape.u, 0, shape.v)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", screen.canvas, "CENTER", -(shape.y + o.y) * unit, (shape.x + o.x) * unit)
+    t:SetSize(shape.w * unit, shape.h * unit)
+    t:Show()
 end
 
 local function makeDrawn(c)
@@ -188,40 +192,6 @@ local function makeDrawn(c)
     end
 end
 
-local function makeBorders(c)
-    if borderLines[c] then return end
-    local segments = ns.ZoneBorders(c)
-    if #segments == 0 then return end -- the zones are still being asked for
-    borderLines[c] = {}
-    for _, s in ipairs(segments) do
-        local l = screen.bordersLayer:CreateLine(nil, "OVERLAY")
-        l.segment, l.c = s, c
-        placeBorder(l)
-        table.insert(borderLines[c], l)
-    end
-    borderK = nil -- thickness and colours to be set
-end
-
--- The borders' thickness (constant on screen: the canvas' scale divides it) and colour (the player's zone in gold).
-local function styleBorders(k)
-    local mine = ns.ZoneAt(ns.PlayerPoint())
-    if borderK == k and borderZone == mine then return end
-    borderK, borderZone = k, mine
-    for _, list in pairs(borderLines) do
-        for _, l in ipairs(list) do
-            local own = mine and (l.segment.a == mine or l.segment.b == mine)
-            local color = own and MY_BORDER or BORDER
-            l:SetColorTexture(color[1], color[2], color[3], color[4])
-            l:SetThickness((own and MY_BORDER_PX or BORDER_PX) / k)
-        end
-    end
-end
-
--- The zones of continent c are known (DrawnMap.lua): its borders can be drawn.
-function ns.Screen_ZonesReady()
-    lastRange = nil
-    if ns.Screen_Update then ns.Screen_Update() end
-end
 
 local function showRange(w, h)
     local wanted, sig = {}, {}
@@ -250,7 +220,7 @@ local function drawWorld(w, h)
         turning, unit, lastRange = true, nil, nil
         screen.tilesLayer:Show()
         screen.drawnLayer:Hide()
-        screen.bordersLayer:Hide() -- (lines don't turn)
+        screen.shapeLayer:Hide() -- (the shape doesn't turn)
         canvas:SetScale(1)
         canvas:ClearAllPoints()
         canvas:SetPoint("CENTER", screen.map, "CENTER", 0, 0)
@@ -274,20 +244,22 @@ local function drawWorld(w, h)
         k = 1
         for _, t in pairs(tileTex) do placeStill(t) end
         for _, list in pairs(drawnTex) do for _, t in ipairs(list) do placeDrawn(t) end end
-        for _, list in pairs(borderLines) do for _, l in ipairs(list) do placeBorder(l) end end
-        borderK = nil
+        placeShape()
     end
     canvas:SetScale(k)
     canvas:ClearAllPoints()
     canvas:SetPoint("CENTER", screen.map, "CENTER", view.y * unit, -view.x * unit) -- minus the center's east, north
-    -- the drawn map over the tiles, fading in as the map zooms out; the zones' borders over both
+    -- the drawn map over the tiles, fading in as the map zooms out; the player's zone lit over both
     local visible = continentsInView(w, h)
     screen.drawnLayer:SetShown(drawn > 0)
     screen.drawnLayer:SetAlpha(drawn)
     if drawn > 0 then for _, c in ipairs(visible) do makeDrawn(c) end end
-    for _, c in ipairs(visible) do makeBorders(c) end
-    screen.bordersLayer:Show()
-    styleBorders(k)
+    local mine = ns.PlayerZone()
+    if mine ~= shapeZone then
+        shapeZone = mine
+        placeShape()
+    end
+    screen.shapeLayer:Show()
     screen.tilesLayer:SetShown(drawn < 1)
     if drawn >= 1 then return end
     local wanted, sig = showRange(w, h)
@@ -439,7 +411,7 @@ local function drawLabels(w, h)
     local n = 0
     local placed = {} -- the boxes of the names shown so far: { left, right, bottom, top }
     if w / view.scale >= LABELS_FROM then
-        local mine = ns.ZoneAt(ns.PlayerPoint())
+        local mine = ns.PlayerZone()
         -- the player's zone first, then the biggest: a name that would overlap one already shown is left out, so
         -- zooming out shows the main ones and zooming in brings the rest as room is made
         local wanted = {}
@@ -448,7 +420,7 @@ local function drawLabels(w, h)
         end
         table.sort(wanted, function(p, q)
             if (p.z.zone == mine) ~= (q.z.zone == mine) then return p.z.zone == mine end
-            return p.z.cells > q.z.cells
+            return p.z.size > q.z.size
         end)
         for _, item in ipairs(wanted) do
             local z = item.z
@@ -687,7 +659,7 @@ local function create()
     local canvas = CreateFrame("Frame", nil, map)
     canvas:SetSize(1, 1)
     screen.canvas = canvas
-    -- on the canvas, bottom to top: the minimap's tiles, the drawn map, the zones' borders
+    -- on the canvas, bottom to top: the minimap's tiles, the drawn map, the player's zone lit with its shape
     local function layer(level)
         local f = CreateFrame("Frame", nil, canvas)
         f:SetSize(1, 1)
@@ -695,7 +667,11 @@ local function create()
         f:SetFrameLevel(canvas:GetFrameLevel() + level)
         return f
     end
-    screen.tilesLayer, screen.drawnLayer, screen.bordersLayer = layer(1), layer(2), layer(3)
+    screen.tilesLayer, screen.drawnLayer, screen.shapeLayer = layer(1), layer(2), layer(3)
+    screen.zoneShape = screen.shapeLayer:CreateTexture(nil, "OVERLAY")
+    screen.zoneShape:SetBlendMode("ADD")
+    screen.zoneShape:SetVertexColor(MY_ZONE[1], MY_ZONE[2], MY_ZONE[3], MY_ZONE[4])
+    screen.zoneShape:Hide()
     local overlay = CreateFrame("Frame", nil, map)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(map:GetFrameLevel() + 5)

@@ -3,26 +3,32 @@ dofile("setupTests.lua")
 describe("DrawnMap", function()
     local ns
 
-    -- Testland's continent map (1415) is Testland's size; its west half is zone 100, its east half zone 101
+    -- Testland's continent map (1415) is Testland's size; its zones: Testland (100, the west half, with a drawn piece)
+    -- and Eastland (101, the east half, none). The client's hit test answers by halves; Testland's shape is a texture.
     local function zones()
         WowMock.maps[1415] = { name = "Eastern Kingdoms", mapType = 2, c = 0, top = 0, left = 0, h = 2000, w = 2000 }
         WowMock.maps[101] = { name = "Eastland", mapType = 3, c = 0, top = 0, left = -1000, h = 2000, w = 1000 }
+        C_Map.GetMapChildrenInfo = function(map) return map == 1415 and { { mapID = 100 }, { mapID = 101 } } or {} end
         C_Map.GetMapInfoAtPosition = function(map, u)
             if map ~= 1415 then return nil end
             return u < 0.5 and { mapID = 100 } or { mapID = 101 }
         end
-    end
-
-    local function build()
-        for _ = 1, 30 do Elapse(0.02) end -- the grid is asked for a few rows a frame
+        C_Map.GetMapHighlightInfoAtPosition = function(map, u)
+            if map == 1415 and u < 0.5 then return 999, nil, 0.5, 0.75, 0.5, 1, 0, 0 end
+            return 0
+        end
+        ns.MAP_OVERLAYS = { [100] = { { 256, 256, 245, 206, 77, { 11 } } } }
     end
 
     before_each(function()
         WowMock.Reset()
         ns = NewNavegao(0.25, 0.5)
         ns.DrawnMap_Reset()
+        WowMock.playerMap = 100
     end)
-    after_each(function() C_Map.GetMapInfoAtPosition = nil end)
+    after_each(function()
+        C_Map.GetMapInfoAtPosition, C_Map.GetMapHighlightInfoAtPosition, C_Map.GetMapChildrenInfo = nil, nil, nil
+    end)
 
     it("places each piece of a zone's drawn map where the zone map puts it in the world", function()
         -- 512 x 256 pixels at (244, 0) of a 1002 x 668 map: two 256 x 256 textures side by side
@@ -45,60 +51,52 @@ describe("DrawnMap", function()
         assert.near(44 / 64, pieces[2].u, 1e-9) -- 300 - 256 = 44 pixels of a 64 file
     end)
 
-    it("asks the client for the zones over a grid, a few rows a frame, and keeps it", function()
+    it("puts a zone's name at the middle of its drawn pieces, or of its map when it has none", function()
         zones()
-        assert.is_nil(ns.ZoneGrid(0))
-        build()
-        local grid = ns.ZoneGrid(0)
-        assert.is_not_nil(grid)
-        assert.are.equal(100, grid.rows[1][1])
-        assert.are.equal(101, grid.rows[1][240])
-        assert.is_not_nil(NavegaoDB.zoneGrid[0])
-        -- after a reload it comes from the saved variables, without asking again
-        ns.DrawnMap_Reset()
-        C_Map.GetMapInfoAtPosition = function() error("asked again") end
-        assert.are.equal(101, ns.ZoneGrid(0).rows[120][200])
-    end)
-
-    it("draws the borders between zones as straight runs, and puts each zone's name at its middle", function()
-        zones()
-        ns.ZoneGrid(0)
-        build()
-        local borders = ns.ZoneBorders(0)
-        assert.are.equal(1, #borders) -- one straight line down the middle
-        local b = borders[1]
-        assert.are.same({ 100, 101 }, { b.a, b.b })
-        assert.near(-1000, b.y1, 1e-6)
-        assert.near(-1000, b.y2, 1e-6)
-        assert.near(0, b.x1, 1e-6)
-        assert.near(-2000, b.x2, 1e-6)
         local labels = ns.ZoneLabels(0)
         assert.are.equal(2, #labels)
         assert.are.equal("Testland", labels[1].name)
-        assert.near(-500, labels[1].y, 1e-6)
-        assert.near(-1000, labels[1].x, 1e-6)
-        assert.are.equal(100, ns.ZoneAt(At(0.2, 0.3)))
-        assert.are.equal(101, ns.ZoneAt(At(0.8, 0.3)))
+        local piece = ns.DrawnPieces(0)[1]
+        assert.near(piece.x, labels[1].x, 1e-6)
+        assert.near(piece.y, labels[1].y, 1e-6)
+        assert.are.equal("Eastland", labels[2].name)
+        assert.near(At(0.75, 0.5).y, labels[2].y, 1e-6)
+        assert.near(At(0.75, 0.5).x, labels[2].x, 1e-6)
+    end)
+
+    it("a zone's shape is the texture the game lights it with on its continent's map, placed where it goes", function()
+        zones()
+        local shape = ns.ZoneShape(100)
+        assert.are.same({ 0, 999, 0.5, 0.75 }, { shape.c, shape.file, shape.u, shape.v })
+        -- the west half of the continent's map: its north-west corner at the map's, 1000 x 2000 yards
+        assert.near(0, shape.x, 1e-6)
+        assert.near(0, shape.y, 1e-6)
+        assert.near(1000, shape.w, 1e-6)
+        assert.near(2000, shape.h, 1e-6)
+        assert.is_false(ns.ZoneShape(101)) -- the client gives Eastland none
+    end)
+
+    it("no shape when the client's hit test can't find the zone where it should be", function()
+        zones()
+        C_Map.GetMapInfoAtPosition = function() return { mapID = 101 } end
+        assert.is_false(ns.ZoneShape(100))
     end)
 
     describe("on the screen", function()
-        local function open()
+        local function open(span)
             SlashCmdList.NAVEGAO("")
             local s = ns.Screen_Frame()
             s.map:SetSize(400, 400)
-            ns.Screen_View().scale = 400 / 3000
+            ns.Screen_View().scale = 400 / (span or 3000)
             ns.Screen_Update()
             return s
         end
 
-        it("the borders go on the canvas, the player's zone in gold, and the names on the map", function()
+        it("lights the player's zone with its shape, and names the zones on the map", function()
             zones()
             local s = open()
-            build()
-            ns.Screen_Update()
-            local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.bordersLayer end)
-            assert.are.equal(1, #lines)
-            assert.are.same({ 1, 0.82, 0, 1 }, lines[1]._set.SetColorTexture) -- the player is in Testland, on it
+            assert.is_true(s.zoneShape:IsShown())
+            assert.are.equal(999, s.zoneShape._set.SetTexture[1])
             local names = {}
             for _, f in ipairs(WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end)) do
                 names[#names + 1] = f.text._text
@@ -114,19 +112,14 @@ describe("DrawnMap", function()
 
         it("names that would overlap are left out: the player's zone first, then the biggest", function()
             zones()
-            local s = open()
-            build()
-            -- far out, the two names fall on top of each other
-            ns.Screen_View().scale = 400 / 200000
-            ns.Screen_Update()
+            WowMock.playerMap = 101 -- the smaller zone's name wins, being the player's
+            open(200000) -- far out: the two names fall on top of each other
             local shown = WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end)
             assert.are.equal(1, #shown)
-            assert.are.equal("Testland", shown[1].text._text) -- the player's
-            -- closer in, there is room for both
-            ns.Screen_View().scale = 400 / 3000
+            assert.are.equal("Eastland", shown[1].text._text)
+            ns.Screen_View().scale = 400 / 3000 -- closer in, there is room for both
             ns.Screen_Update()
             assert.are.equal(2, #WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end))
-            assert.is_not_nil(s)
         end)
     end)
 end)

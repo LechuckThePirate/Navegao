@@ -7,6 +7,7 @@ function ns.InitSettings()
     NavegaoDB = NavegaoDB or {}
     NavegaoCharDB = NavegaoCharDB or {}
     NavegaoDB.flightTimes = NavegaoDB.flightTimes or {} -- ["from-to"] = seconds, whole trips as the game flew them
+    NavegaoDB.zoneGrid = nil -- a grid of zones a development version kept: no longer used
     NavegaoCharDB.taxiKnown = NavegaoCharDB.taxiKnown or {} -- [nodeID] = true
     NavegaoCharDB.taxiSeen = NavegaoCharDB.taxiSeen or {}   -- [continent] = true: a flight map there was read once
     NavegaoCharDB.stops = NavegaoCharDB.stops or {}         -- the route: { c, x, y, title }, in order
