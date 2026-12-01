@@ -111,5 +111,22 @@ describe("DrawnMap", function()
             local s = open()
             assert.matches("Testland", s.title.text._text, 1, true)
         end)
+
+        it("names that would overlap are left out: the player's zone first, then the biggest", function()
+            zones()
+            local s = open()
+            build()
+            -- far out, the two names fall on top of each other
+            ns.Screen_View().scale = 400 / 200000
+            ns.Screen_Update()
+            local shown = WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end)
+            assert.are.equal(1, #shown)
+            assert.are.equal("Testland", shown[1].text._text) -- the player's
+            -- closer in, there is room for both
+            ns.Screen_View().scale = 400 / 3000
+            ns.Screen_Update()
+            assert.are.equal(2, #WowMock.FindAll(function(f) return f.zone and f.text and f:IsShown() end))
+            assert.is_not_nil(s)
+        end)
     end)
 end)

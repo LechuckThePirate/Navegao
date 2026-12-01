@@ -434,12 +434,27 @@ end
 -- plain from the title bar. The player's zone in white, the others in gold.
 local LABELS_FROM = 1800
 local labels = {}
+local LABEL_GAP = 4 -- pixels kept clear round each name
 local function drawLabels(w, h)
     local n = 0
+    local placed = {} -- the boxes of the names shown so far: { left, right, bottom, top }
     if w / view.scale >= LABELS_FROM then
         local mine = ns.ZoneAt(ns.PlayerPoint())
+        -- the player's zone first, then the biggest: a name that would overlap one already shown is left out, so
+        -- zooming out shows the main ones and zooming in brings the rest as room is made
+        local wanted = {}
         for _, c in ipairs(continentsInView(w, h)) do
-            for _, z in ipairs(ns.ZoneLabels(c)) do
+            for _, z in ipairs(ns.ZoneLabels(c)) do wanted[#wanted + 1] = { c = c, z = z } end
+        end
+        table.sort(wanted, function(p, q)
+            if (p.z.zone == mine) ~= (q.z.zone == mine) then return p.z.zone == mine end
+            return p.z.cells > q.z.cells
+        end)
+        for _, item in ipairs(wanted) do
+            local z = item.z
+            local ax, ay = ns.ToAtlas(ns.Point(item.c, z.x, z.y))
+            local sx, sy = ns.ViewToScreen(view, ax, ay)
+            if math.abs(sx) <= w / 2 and math.abs(sy) <= h / 2 then
                 n = n + 1
                 local f = labels[n]
                 if not f then
@@ -452,9 +467,22 @@ local function drawLabels(w, h)
                     labels[n] = f
                 end
                 f.text:SetText(z.name)
-                if z.zone == mine then f.text:SetTextColor(1, 1, 1) else f.text:SetTextColor(1, 0.82, 0) end
-                f.zone = z.zone
-                placeMark(f, ns.Point(c, z.x, z.y), w, h)
+                local half, tall = f.text:GetStringWidth() / 2 + LABEL_GAP, f.text:GetStringHeight() / 2 + LABEL_GAP
+                local box = { sx - half, sx + half, sy - tall, sy + tall }
+                local free = true
+                for _, o in ipairs(placed) do
+                    if box[1] < o[2] and o[1] < box[2] and box[3] < o[4] and o[3] < box[4] then free = false break end
+                end
+                if free then
+                    placed[#placed + 1] = box
+                    if z.zone == mine then f.text:SetTextColor(1, 1, 1) else f.text:SetTextColor(1, 0.82, 0) end
+                    f.zone = z.zone
+                    f:ClearAllPoints()
+                    f:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
+                    f:Show()
+                else
+                    n = n - 1
+                end
             end
         end
     end
