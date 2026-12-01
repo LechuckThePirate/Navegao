@@ -15,6 +15,8 @@ ns.Route_OnChanged(function(route)
     ns.Screen_Update()
 end)
 
+ns.Route_OnStopAdded(function(point) ns.Screen_Reveal(point) end)
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")

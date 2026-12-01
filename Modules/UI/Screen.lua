@@ -94,6 +94,8 @@ local view         -- the view shown
 local follow = true
 local lines, marks, pins = {}, {}, {}
 local dragging
+local gliding      -- the view on its way to show a stop: { fromX, fromY, toX, toY, t }
+local GLIDE_SECONDS, REVEAL_MARGIN = 0.6, 30
 
 local function size()
     return screen.map:GetWidth(), screen.map:GetHeight()
@@ -387,9 +389,34 @@ local function cursorOffset()
     return cx / s - mx, cy / s - my
 end
 
+-- A stop added out of sight: the view glides (eased, GLIDE_SECONDS) just far enough to show it REVEAL_MARGIN pixels
+-- inside the edge, and stops following the player.
+function ns.Screen_Reveal(p)
+    if not (screen and screen:IsShown() and view and p) then return end
+    local ax, ay = ns.ToAtlas(p)
+    if not ax then return end
+    local sx, sy = ns.ViewToScreen(view, ax, ay)
+    local w, h = size()
+    local hw, hh = math.max(0, w / 2 - REVEAL_MARGIN), math.max(0, h / 2 - REVEAL_MARGIN)
+    local dx = sx - math.max(-hw, math.min(hw, sx))
+    local dy = sy - math.max(-hh, math.min(hh, sy))
+    if dx == 0 and dy == 0 then return end
+    local tx, ty = ns.ViewToWorld(view, dx, dy)
+    follow = false
+    gliding = { fromX = view.x, fromY = view.y, toX = tx, toY = ty, t = 0 }
+end
+
+local function glide(dt)
+    gliding.t = math.min(1, gliding.t + dt / GLIDE_SECONDS)
+    local k = 1 - (1 - gliding.t) ^ 3 -- eased out: fast, then slowing down
+    view.x = gliding.fromX + (gliding.toX - gliding.fromX) * k
+    view.y = gliding.fromY + (gliding.toY - gliding.fromY) * k
+    if gliding.t >= 1 then gliding = nil end
+end
+
 -- Back to following the player.
 function ns.Screen_Center()
-    follow = true
+    follow, gliding = true, nil
     ns.Screen_Update()
 end
 
@@ -493,6 +520,7 @@ local function create()
             return
         end
         local cx, cy = GetCursorPosition()
+        gliding = nil
         dragging = { cx = cx, cy = cy, x = view.x, y = view.y }
     end)
     map:SetScript("OnMouseUp", function() dragging = nil end)
@@ -547,6 +575,7 @@ local function create()
 
     local since = 0
     screen:SetScript("OnUpdate", function(_, dt)
+        if gliding then glide(dt) end
         if dragging then
             local cx, cy = GetCursorPosition()
             local s = screen.map:GetEffectiveScale()

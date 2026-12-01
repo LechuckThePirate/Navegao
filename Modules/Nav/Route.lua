@@ -12,11 +12,20 @@ local RIDE_ARRIVE_YARDS = 80  -- this close to the other dock, the ride is over
 local TICK = 0.5
 
 local route        -- { legs = { ... }, seconds, failed = stop index with no way to it }
-local listeners = {}
+local listeners, addedListeners = {}, {}
 local flying, lastPlan = false, 0
 
 function ns.Route_OnChanged(f)
     listeners[#listeners + 1] = f
+end
+
+-- A stop was added (f(point)): the map shows it if it is out of sight.
+function ns.Route_OnStopAdded(f)
+    addedListeners[#addedListeners + 1] = f
+end
+
+local function added(point)
+    for _, f in ipairs(addedListeners) do f(point) end
 end
 
 local function notify()
@@ -83,6 +92,7 @@ function ns.Route_Add(point, at)
     local stops = ns.char.stops
     table.insert(stops, math.max(1, math.min(at or #stops + 1, #stops + 1)), copyPoint(point))
     ns.Route_Replan()
+    added(point)
     return true
 end
 
@@ -91,6 +101,7 @@ function ns.Route_Set(point)
     if not (point and point.c and point.x and point.y) then return false end
     ns.char.stops = { copyPoint(point) }
     ns.Route_Replan()
+    added(point)
     return true
 end
 
