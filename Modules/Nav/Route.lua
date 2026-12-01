@@ -1,0 +1,201 @@
+local _, ns = ...
+local L = ns.L
+
+-- The route: the stops the player wants to go through, in order (ns.char.stops, kept across sessions), and the legs
+-- that get there from where the player is now. The legs are worked out again from the player's position whenever
+-- something changes (a stop added, moved or reached, a flight landed, the hearthstone used, a flight master learnt)
+-- and every few seconds on foot, so a detour or a different choice of the player's own never leaves it stale.
+
+local REPLAN_SECONDS = 10
+local TICK = 0.5
+
+local route        -- { legs = { ... }, seconds, failed = stop index with no way to it }
+local listeners = {}
+local flying, lastPlan = false, 0
+
+function ns.Route_OnChanged(f)
+    listeners[#listeners + 1] = f
+end
+
+local function notify()
+    for _, f in ipairs(listeners) do f(route) end
+end
+
+function ns.Route()
+    return route
+end
+
+function ns.Route_Stops()
+    return ns.char and ns.char.stops or {}
+end
+
+local function copyPoint(p)
+    return { c = p.c, x = p.x, y = p.y, title = p.title }
+end
+
+-- Works the legs out again from where the player is. Inside an instance (no position) the last ones stay.
+function ns.Route_Replan()
+    if not ns.char then return end
+    lastPlan = GetTime()
+    local stops = ns.char.stops
+    if #stops == 0 then
+        route = nil
+        notify()
+        return
+    end
+    local at = ns.PlayerPoint()
+    if not at then return end
+    local legs, total, hearthUsed = {}, 0, false
+    local failed
+    for i, stop in ipairs(stops) do
+        local part, seconds = ns.Plan(at, stop, { hearth = not hearthUsed })
+        if not part then
+            failed = i
+            break
+        end
+        for j, leg in ipairs(part) do
+            leg.stop, leg.last = i, j == #part
+            if leg.kind == "hearth" then hearthUsed = true end
+            legs[#legs + 1] = leg
+        end
+        total = total + seconds
+        at = stop
+    end
+    -- a walk to a flight master the player is already standing by is no leg
+    while legs[1] and legs[1].kind == "walk" and not legs[1].last and legs[2] and legs[2].kind == "fly" do
+        local d = ns.Distance(ns.PlayerPoint(), legs[1].to)
+        if not d or d >= ns.ARRIVE_YARDS then break end
+        total = total - legs[1].seconds
+        table.remove(legs, 1)
+    end
+    route = { legs = legs, seconds = total, failed = failed }
+    notify()
+end
+
+------------------------------------------------------------------------------------------------- stops
+
+-- Adds a stop (a point) at the end, or at position `at`.
+function ns.Route_Add(point, at)
+    if not (point and point.c and point.x and point.y) then return false end
+    local stops = ns.char.stops
+    table.insert(stops, math.max(1, math.min(at or #stops + 1, #stops + 1)), copyPoint(point))
+    ns.Route_Replan()
+    return true
+end
+
+-- Forgets the route and goes to this one point.
+function ns.Route_Set(point)
+    if not (point and point.c and point.x and point.y) then return false end
+    ns.char.stops = { copyPoint(point) }
+    ns.Route_Replan()
+    return true
+end
+
+function ns.Route_Remove(i)
+    if not ns.char.stops[i] then return end
+    table.remove(ns.char.stops, i)
+    ns.Route_Replan()
+end
+
+-- Moves stop i up (delta -1) or down (+1).
+function ns.Route_Move(i, delta)
+    local stops = ns.char.stops
+    local j = i + delta
+    if not (stops[i] and stops[j]) then return end
+    stops[i], stops[j] = stops[j], stops[i]
+    ns.Route_Replan()
+end
+
+function ns.Route_Clear()
+    ns.char.stops = {}
+    ns.Route_Replan()
+end
+
+------------------------------------------------------------------------------------------------- following it
+
+-- The leg being done now, and what the player should do, in words.
+function ns.Route_CurrentLeg()
+    return route and route.legs[1]
+end
+
+function ns.Route_Instruction(leg)
+    leg = leg or ns.Route_CurrentLeg()
+    if not leg then
+        if route and route.failed then return L["No way found to the next stop."] end
+        return ""
+    end
+    if leg.kind == "fly" then return L["Fly to %s"]:format(ns.TaxiName(leg.toNode)) end
+    if leg.kind == "hearth" then return L["Use your hearthstone (%s)"]:format(leg.to.title or "") end
+    if leg.master then return L["Go to the flight master: %s"]:format(ns.TaxiName(leg.master)) end
+    return L["Go to %s"]:format(leg.to.title or L["the next stop"])
+end
+
+-- Where the arrow points: the end of the walk being done, or the master of the flight about to be taken.
+function ns.Route_Target()
+    local leg = ns.Route_CurrentLeg()
+    if not leg then return nil end
+    if leg.kind == "walk" then return leg.to end
+    if leg.kind == "fly" then
+        local n = ns.TaxiNode(leg.from)
+        return n and ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
+    end
+    return nil
+end
+
+-- Seconds left to the end of the route, the walk under way counted from where the player is.
+function ns.Route_SecondsLeft()
+    if not route then return nil end
+    local total = route.seconds
+    local leg = route.legs[1]
+    if leg and leg.kind == "walk" then
+        local d = ns.Distance(ns.PlayerPoint(), leg.to)
+        if d then total = total - leg.seconds + d / ns.TravelSpeed() end
+    end
+    return math.max(0, total)
+end
+
+local function arrive()
+    local stop = table.remove(ns.char.stops, 1)
+    if stop then print("|cff5fd3f0Navegao!!|r " .. L["You have arrived: %s"]:format(stop.title or L["stop"])) end
+    ns.Route_Replan()
+end
+
+function ns.Route_Tick()
+    ns.Taxi_Tick()
+    if not route then return end
+    if UnitOnTaxi("player") then
+        flying = true
+        return
+    end
+    if flying then -- just landed
+        flying = false
+        ns.Route_Replan()
+        return
+    end
+    local leg = route.legs[1]
+    local here = ns.PlayerPoint()
+    if not (leg and here) then return end
+    if leg.kind == "walk" then
+        local d = ns.Distance(here, leg.to)
+        if d and d < ns.ARRIVE_YARDS and leg.last then
+            arrive()
+            return
+        end
+    elseif leg.kind == "hearth" then
+        local d = ns.Distance(here, leg.to)
+        if d and d < 200 then
+            ns.Route_Replan()
+            return
+        end
+    end
+    if GetTime() - lastPlan >= REPLAN_SECONDS then ns.Route_Replan() end
+end
+
+local ticker = CreateFrame("Frame")
+local elapsed = 0
+ticker:SetScript("OnUpdate", function(_, dt)
+    elapsed = elapsed + dt
+    if elapsed < TICK then return end
+    elapsed = 0
+    ns.Route_Tick()
+end)

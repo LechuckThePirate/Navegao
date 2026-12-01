@@ -1,0 +1,31 @@
+-- luacheck: Lua 5.1, the game's version. Runs in CI; locally:
+--   luacheck Navegao.lua Localization Modules Data/Data.test.lua Navegao.test.lua test setupTests.lua
+std = "lua51"
+max_line_length = 160
+codes = true
+
+exclude_files = {
+    "Data/*/Taxi.lua", -- generated
+    "tools/",
+    ".github/",
+}
+
+-- what the addon defines as globals
+globals = {
+    "NavegaoDB", "NavegaoCharDB", "NavegaoAPI",
+    "SlashCmdList", "SLASH_NAVEGAO1", "SLASH_NAVEGAO2",
+    "UISpecialFrames",
+}
+
+-- the game's API and frames it uses
+read_globals = {
+    "C_Container", "C_Map", "C_TaxiMap", "C_Timer", "CreateFrame", "CreateVector2D", "Enum",
+    "GetBindLocation", "GetItemCooldown", "GetItemCount", "GetLocale", "GetPlayerFacing", "GetSubZoneText", "GetTime",
+    "GetZoneText", "IsAltKeyDown", "TakeTaxiNode", "TomTom", "UIParent", "UnitFactionGroup", "UnitLevel", "UnitOnTaxi",
+    "UnitPosition", "WorldMapFrame", "hooksecurefunc", "strtrim", "tinsert",
+}
+
+-- tests (busted): they define and change the simulated game's globals on purpose
+files["**/*.test.lua"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, ignore = { "111", "112", "113", "121", "122" } }
+files["setupTests.lua"] = { std = "+busted", allow_defined_top = true, ignore = { "111", "112", "113", "121", "122" } }
+files["test/"] = { std = "+busted", allow_defined_top = true, ignore = { "111", "112", "113", "121", "122", "131", "212" } }

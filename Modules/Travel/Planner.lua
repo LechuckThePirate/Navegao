@@ -1,0 +1,97 @@
+local _, ns = ...
+
+-- The fastest way from one point to another, as a list of legs:
+--   { kind = "walk", to = point }                        on foot or mounted, straight to the point
+--   { kind = "fly", from = nodeID, toNode = nodeID, to = point, hops }   a flight, from the master the walk before ended at
+--   { kind = "hearth", to = point }                       the hearthstone
+-- each with its `seconds`. A graph of the start, the goal, the flight masters the character knows and its home;
+-- walking joins any two on the same continent (straight lines: roads and mountains come later), flights join known
+-- masters, and the hearthstone goes home from the start. Dijkstra over it (a few dozen nodes).
+
+ns.ARRIVE_YARDS = 15 -- closer than this to a leg's end, it is done
+
+-- Yards a second: running, or mounted from the level a mount can be ridden. The option "speed" sets it.
+function ns.TravelSpeed()
+    local forced = ns.Option("speed", nil)
+    if forced then return forced end
+    return (UnitLevel("player") or 1) >= 40 and 11.2 or 7
+end
+
+-- opts: hearth = false to leave the hearthstone out (it was used earlier in the route).
+-- Returns legs, total seconds; nil when there is no way (different continents, no flight or hearth that bridges).
+function ns.Plan(from, to, opts)
+    opts = opts or {}
+    if not (from and to) then return nil end
+    local speed = ns.TravelSpeed()
+
+    local points = { from, to }
+    local masters = {} -- index in points -> taxi node
+    for _, n in ipairs(ns.TaxiKnownNodes()) do
+        points[#points + 1] = ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
+        masters[#points] = n
+    end
+    local home
+    if opts.hearth ~= false and ns.HearthReady() then
+        local h = ns.HearthPoint()
+        if h then
+            points[#points + 1] = h
+            home = #points
+        end
+    end
+
+    -- edges out of a node: { to, seconds, leg }
+    local function edges(u)
+        local list = {}
+        local pu = points[u]
+        for v = 2, #points do
+            if v ~= u then
+                local d = ns.Distance(pu, points[v])
+                if d then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
+            end
+        end
+        local mu = masters[u]
+        if mu then
+            for v, mv in pairs(masters) do
+                local trip = v ~= u and ns.TaxiTrip(mu.id, mv.id)
+                if trip then
+                    list[#list + 1] = { v, ns.BOARD_TIME + trip.seconds,
+                        { kind = "fly", from = mu.id, toNode = mv.id, hops = trip.hops } }
+                end
+            end
+        end
+        if u == 1 and home then list[#list + 1] = { home, ns.HEARTH_TIME, { kind = "hearth" } } end
+        return list
+    end
+
+    local best, prev, done = { [1] = 0 }, {}, {}
+    while true do
+        local u, du
+        for i, d in pairs(best) do
+            if not done[i] and (not du or d < du) then u, du = i, d end
+        end
+        if not u or u == 2 then break end
+        done[u] = true
+        for _, e in ipairs(edges(u)) do
+            local v, dv = e[1], du + e[2]
+            if not best[v] or dv < best[v] then best[v], prev[v] = dv, { u, e[2], e[3] } end
+        end
+    end
+    if not best[2] then return nil end
+
+    local legs, at = {}, 2
+    while at ~= 1 do
+        local p = prev[at]
+        local leg = {}
+        for k, v in pairs(p[3]) do leg[k] = v end
+        leg.to = points[at]
+        leg.seconds = p[2]
+        table.insert(legs, 1, leg)
+        at = p[1]
+    end
+    -- a walk that ends at a flight master says so
+    for i, leg in ipairs(legs) do
+        local nextLeg = legs[i + 1]
+        if leg.kind == "walk" and nextLeg and nextLeg.kind == "fly" then leg.master = nextLeg.from end
+    end
+    return legs, best[2]
+end

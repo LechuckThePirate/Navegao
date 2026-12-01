@@ -1,0 +1,157 @@
+local _, ns = ...
+local L = ns.L
+
+-- The route on the game's world map: a line per leg (gold on foot, blue in the air through each stop of the flight,
+-- violet for the hearthstone) and a numbered mark on each stop, drawn on the map's canvas so they pan and zoom with
+-- it; whatever falls on another continent than the one shown is left out. Alt-click on the map adds a stop there.
+
+local COLORS = { walk = { 1, 0.82, 0, 0.9 }, fly = { 0.43, 0.72, 1, 0.9 }, hearth = { 0.79, 0.55, 1, 0.6 } }
+
+local overlay
+local lines, marks = {}, {}
+
+local function canvas()
+    if not WorldMapFrame then return nil end
+    return (WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas())
+        or (WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child)
+end
+
+local function shownMap()
+    return WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+end
+
+local function ensure()
+    if overlay then return overlay end
+    local parent = canvas()
+    if not parent then return nil end
+    overlay = CreateFrame("Frame", nil, parent)
+    overlay:SetAllPoints(parent)
+    overlay:SetFrameLevel((parent.GetFrameLevel and parent:GetFrameLevel() or 1) + 50)
+    return overlay
+end
+
+-- Where a point falls on the map shown, in the canvas' units; nil when it isn't on that map's continent.
+local function place(p, map, w, h)
+    local _, x, y = ns.MapFromPoint(p, map)
+    if not x then return nil end
+    return x * w, y * h
+end
+
+local function line(i)
+    local l = lines[i]
+    if not l then
+        l = overlay:CreateLine(nil, "OVERLAY")
+        lines[i] = l
+    end
+    return l
+end
+
+local function mark(i)
+    local m = marks[i]
+    if not m then
+        m = CreateFrame("Frame", nil, overlay)
+        m:SetSize(18, 18)
+        m.dot = m:CreateTexture(nil, "OVERLAY")
+        m.dot:SetAllPoints()
+        m.dot:SetTexture("Interface\\Buttons\\WHITE8x8")
+        m.dot:SetVertexColor(0.37, 0.83, 0.94, 1)
+        m.num = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        m.num:SetPoint("CENTER")
+        m.num:SetTextColor(0, 0, 0)
+        marks[i] = m
+    end
+    return m
+end
+
+-- Draws the route on the map shown (when it is open).
+function ns.Map_Refresh()
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+    if not ensure() then return end
+    local map = shownMap()
+    local w, h = overlay:GetParent():GetWidth(), overlay:GetParent():GetHeight() -- the canvas's own size
+    local route, stops = ns.Route(), ns.Route_Stops()
+    local thickness = math.max(2, w / 350)
+    local n = 0
+    local function segment(a, b, kind)
+        if not (map and a and b) then return end
+        local x1, y1 = place(a, map, w, h)
+        local x2, y2 = place(b, map, w, h)
+        if not (x1 and x2) then return end
+        n = n + 1
+        local l = line(n)
+        l:SetThickness(thickness)
+        local color = COLORS[kind]
+        l:SetColorTexture(color[1], color[2], color[3], color[4])
+        l:SetStartPoint("TOPLEFT", overlay, x1, -y1)
+        l:SetEndPoint("TOPLEFT", overlay, x2, -y2)
+        l:Show()
+    end
+    local at = ns.PlayerPoint()
+    for _, leg in ipairs(route and route.legs or {}) do
+        if leg.kind == "fly" then
+            local from = ns.TaxiNode(leg.from)
+            local prev = from and ns.Point(from.c, from.x, from.y) or at
+            for _, hop in ipairs(leg.hops or {}) do
+                local nd = ns.TaxiNode(hop)
+                local p = nd and ns.Point(nd.c, nd.x, nd.y)
+                segment(prev, p, "fly")
+                prev = p
+            end
+        else
+            segment(at, leg.to, leg.kind)
+        end
+        at = leg.to
+    end
+    for i = n + 1, #lines do lines[i]:Hide() end
+
+    local shown = 0
+    for i, stop in ipairs(stops) do
+        local x, y
+        if map then x, y = place(stop, map, w, h) end
+        if x then
+            shown = shown + 1
+            local m = mark(shown)
+            m:ClearAllPoints()
+            m:SetPoint("CENTER", overlay, "TOPLEFT", x, -y)
+            m:SetScale(math.max(1, w / 1000))
+            m.num:SetText(i)
+            m:Show()
+        end
+    end
+    for i = shown + 1, #marks do marks[i]:Hide() end
+end
+
+-- Alt-click on the map: a stop there, named after the map and the spot.
+function ns.Map_Clicked(button)
+    if button ~= "LeftButton" or not (IsAltKeyDown and IsAltKeyDown()) then return false end
+    local map = shownMap()
+    if not (map and WorldMapFrame.GetNormalizedCursorPosition) then return false end
+    local x, y = WorldMapFrame:GetNormalizedCursorPosition()
+    if not (x and y) or x < 0 or x > 1 or y < 0 or y > 1 then return false end
+    local info = C_Map.GetMapInfo(map)
+    local title = ("%s (%.0f, %.0f)"):format(info and info.name or L["Map"], x * 100, y * 100)
+    local p = ns.PointFromMap(map, x, y, title)
+    if not p then return false end
+    ns.Route_Add(p)
+    return true
+end
+
+-- Hooks into the world map once it exists: redraw on open, on map change and every second while open.
+local hooked = false
+function ns.Map_Hook()
+    if hooked or not WorldMapFrame then return end
+    hooked = true
+    WorldMapFrame:HookScript("OnShow", function() ns.Map_Refresh() end)
+    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() ns.Map_Refresh() end) end
+    local scroll = WorldMapFrame.ScrollContainer
+    if scroll and scroll.HookScript then
+        scroll:HookScript("OnMouseUp", function(_, button) ns.Map_Clicked(button) end)
+    end
+    local since = 0
+    WorldMapFrame:HookScript("OnUpdate", function(_, dt)
+        since = since + dt
+        if since < 1 then return end
+        since = 0
+        ns.Map_Refresh()
+    end)
+end

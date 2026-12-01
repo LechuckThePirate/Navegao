@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: |cff5fd3f0Navegao!!|r
+## Notes: A sat-nav for Azeroth: the fastest way from A to B, flights and hearthstone included, with several stops. Works on its own or with TomTom and Completao!!.
+## Notes-esES: Un navegador para Azeroth: la ruta más rápida de A a B, con vuelos y piedra de hogar, y varias paradas. Funciona solo o con TomTom y Completao!!.
+## Notes-esMX: Un navegador para Azeroth: la ruta más rápida de A a B, con vuelos y piedra de hogar, y varias paradas. Funciona solo o con TomTom y Completao!!.
+## Author: LechuckThePirate
+## Version: 0.1.0
+## SavedVariables: NavegaoDB
+## SavedVariablesPerCharacter: NavegaoCharDB
+## OptionalDeps: TomTom
+## X-Category: Map
+
+Localization\Locale.lua
+Localization\esES.lua
+Data\Forever\Taxi.lua
+Modules\Core\Settings.lua
+Modules\Core\Geo.lua
+Modules\Travel\Taxi.lua
+Modules\Travel\Hearth.lua
+Modules\Travel\Planner.lua
+Modules\Nav\Route.lua
+Modules\UI\Arrow.lua
+Modules\UI\Panel.lua
+Modules\UI\MapOverlay.lua
+Modules\API\API.lua
+Navegao.lua

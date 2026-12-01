@@ -1,0 +1,55 @@
+# Navegao!! — agent guide
+
+World of Warcraft Classic addon: a sat-nav. Plans the fastest route from the player to one or more stops (walking, flight
+paths, hearthstone; boats, zeppelins and roads to come), points the way with its own arrow or TomTom's, and draws the
+route on the world map. Standalone, and used by Completao!! through `NavegaoAPI`. Only the Forever client (interface
+16001) for now. Public repo `LechuckThePirate/Navegao` (branch `master`), GPLv3. Sibling addons with the same
+conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
+
+## How to work with the maintainer
+
+- **Chat in Spanish from Spain** ("tú", never Argentine voseo). **Everything committed is in English**: code comments,
+  test names, tool output, docs, commit messages. Only `Localization/<locale>.lua` holds other languages.
+- Windows machine. Multi-line commit messages: write a file and use `git commit -F <file>`.
+- Work in branches; after every change (tests green) commit and push. Merging to `master` and releases only when asked.
+
+## Layout
+
+- `Navegao.toc` lists the files in load order: `Localization/`, `Data/Forever/Taxi.lua`, `Modules/`, `Navegao.lua` (entry).
+- `Modules/Core/` settings (`NavegaoDB` account: measured flight times; `NavegaoCharDB` character: known flight
+  masters, hearthstone home, stops, options) and `Geo.lua` (points in world coordinates: `{ c, x = north, y = west }`).
+- `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, trips timed via `TakeTaxiNode`),
+  `Hearth.lua`, `Planner.lua` (Dijkstra over start, goal, known masters and home).
+- `Modules/Nav/Route.lua` the stops and the legs, replanned from the player's position on every change.
+- `Modules/UI/` `Arrow.lua` (own arrow / TomTom bridge), `Panel.lua` (route window), `MapOverlay.lua` (world map lines,
+  Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
+- `Data/Forever/Taxi.lua` is **generated** by `node tools/wago_taxi.mjs [--build X]` from the client's TaxiNodes,
+  TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`). Never hand-edit.
+
+## Commands (repo root)
+
+```powershell
+lua test/busted.lua                       # all tests, no busted install needed
+luacheck Navegao.lua Localization Modules Data/Data.test.lua Navegao.test.lua test setupTests.lua
+node tools/wago_taxi.mjs                  # regenerate Data/Forever/Taxi.lua
+```
+
+Deploy for testing: copy the addon files (no tests, tools) into
+`D:\Games\World of Warcraft\_forever_\Interface\AddOns\Navegao`, then `/reload`.
+
+## Code conventions
+
+- Lua 5.1. `local _, ns = ...` in every file; no new globals beyond `.luacheckrc`'s.
+- English text is the localization key: `ns.L["Some text"]`; `Localization/Locale.test.lua` checks every locale covers
+  exactly the keys the code uses.
+- Every module has a `*.test.lua` next to it starting with `dofile("setupTests.lua")`; `test/Addon.lua` has a small test
+  world (`NewNavegao`, `At`, `StandAt`, `OpenFlightMap`, `Elapse`). Tests set globals through `_G.X`.
+- Comments explain why, short. User-visible changes go in `CHANGELOG.md` under `## Unreleased`.
+
+## Facts learnt from the Forever client (probe, 2026-12-01)
+
+- Minimap tiles load by FileDataID only (`world/minimaps/<continent>/mapX_Y.blp`), never by path.
+- `C_TaxiMap.GetTaxiNodesForMap` lists every master of a continent (both factions) without telling which are known;
+  `C_TaxiMap.GetAllTaxiNodes` at an open flight map gives `state` 0 current / 1 reachable / 2 unreachable.
+- `UnitPosition` returns world x (north), y (west), z, continent; the flight tables use the same coordinates.
+- `GetBindLocation` gives only the home's name: its place is learnt in game.

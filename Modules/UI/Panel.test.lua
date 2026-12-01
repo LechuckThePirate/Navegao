@@ -1,0 +1,78 @@
+dofile("setupTests.lua")
+
+describe("Panel", function()
+    local ns
+    before_each(function()
+        WowMock.Reset()
+        ns = NewNavegao(0.5, 0.5)
+    end)
+
+    local function stop(mx, my, title)
+        local p = At(mx, my)
+        p.title = title
+        return p
+    end
+
+    local function shownRows()
+        return WowMock.FindAll(function(f) return f.index and f.up and f:IsShown() end)
+    end
+
+    it("opens and closes with /navegao, saying how to start when there is no route", function()
+        SlashCmdList.NAVEGAO("")
+        local panel = ns.Panel_Frame()
+        assert.is_true(panel:IsShown())
+        assert.matches("Alt-click", panel.now._text, 1, true)
+        SlashCmdList.NAVEGAO("")
+        assert.is_false(panel:IsShown())
+    end)
+
+    it("shows what to do now, the time left, the legs and the stops", function()
+        ns.Route_Add(stop(0.5, 0.2, "North"))
+        ns.Route_Add(stop(0.2, 0.2, "West"))
+        ns.Panel_Show()
+        local panel = ns.Panel_Frame()
+        assert.are.equal("Go to North", panel.now._text)
+        assert.matches("About", panel.eta._text, 1, true)
+        assert.are.equal(2, #shownRows())
+        assert.are.equal("1. North", shownRows()[1].text._text)
+    end)
+
+    it("the stops' buttons move them and take them out", function()
+        ns.Route_Add(stop(0.5, 0.2, "North"))
+        ns.Route_Add(stop(0.2, 0.2, "West"))
+        ns.Panel_Show()
+        local rows = shownRows()
+        assert.is_false(rows[1].up:IsEnabled())
+        assert.is_false(rows[2].down:IsEnabled())
+        rows[1].down:Click()
+        assert.are.equal("West", ns.Route_Stops()[1].title)
+        shownRows()[1].remove:Click()
+        assert.are.equal(1, #ns.Route_Stops())
+        assert.are.equal("1. North", shownRows()[1].text._text)
+    end)
+
+    it("asks to talk to a flight master until one was seen on this continent", function()
+        ns.Route_Add(stop(0.5, 0.2, "North"))
+        ns.Panel_Show()
+        assert.matches("flight master", ns.Panel_Frame().hint._text, 1, true)
+        OpenFlightMap({}, 1)
+        ns.Panel_Refresh()
+        assert.are.equal("", ns.Panel_Frame().hint._text)
+    end)
+
+    it("says why a stop on another continent can't be reached", function()
+        OpenFlightMap({}, 1)
+        ns.Route_Add(At(0.5, 0.5, 1))
+        ns.Panel_Show()
+        assert.matches("hearthstone", ns.Panel_Frame().hint._text, 1, true)
+    end)
+
+    it("its buttons add where the player stands and clear the route", function()
+        ns.Panel_Show()
+        ns.Panel_Frame().here:Click()
+        assert.are.equal(1, #ns.Route_Stops())
+        assert.are.equal("Zone", ns.Route_Stops()[1].title)
+        ns.Panel_Frame().clear:Click()
+        assert.are.equal(0, #ns.Route_Stops())
+    end)
+end)

@@ -1,0 +1,12 @@
+package-as: Navegao
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - tools
+  - test
+  - setupTests.lua
+  - "*.test.lua"
+  - .luacheckrc
+  - AGENTS.md
+  - CLAUDE.md

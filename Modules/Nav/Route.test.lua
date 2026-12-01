@@ -1,0 +1,147 @@
+dofile("setupTests.lua")
+
+describe("Route", function()
+    local ns
+    before_each(function()
+        WowMock.Reset()
+        ns = NewNavegao(0.1, 0.12)
+    end)
+
+    local function stop(mx, my, title)
+        local p = At(mx, my)
+        p.title = title
+        return p
+    end
+
+    it("has no route without stops", function()
+        assert.is_nil(ns.Route())
+        assert.are.equal("", ns.Route_Instruction())
+    end)
+
+    it("plans through every stop, in order, and keeps them across sessions", function()
+        ns.Route_Add(stop(0.3, 0.3, "First"))
+        ns.Route_Add(stop(0.5, 0.2, "Second"))
+        local legs = ns.Route().legs
+        assert.are.equal(2, #legs)
+        assert.are.equal(1, legs[1].stop)
+        assert.is_true(legs[1].last)
+        assert.are.equal("Second", legs[2].to.title)
+        assert.are.equal("Second", NavegaoCharDB.stops[2].title)
+        assert.are.equal("Go to First", ns.Route_Instruction())
+    end)
+
+    it("adds a stop where it is told, moves stops and takes them out", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        ns.Route_Add(stop(0.4, 0.4, "B"))
+        ns.Route_Add(stop(0.2, 0.2, "First"), 1)
+        local function titles()
+            local out = {}
+            for i, s in ipairs(ns.Route_Stops()) do out[i] = s.title end
+            return out
+        end
+        assert.are.same({ "First", "A", "B" }, titles())
+        ns.Route_Move(3, -1)
+        assert.are.same({ "First", "B", "A" }, titles())
+        ns.Route_Move(1, -1) -- already at the top
+        assert.are.same({ "First", "B", "A" }, titles())
+        ns.Route_Remove(1)
+        assert.are.same({ "B", "A" }, titles())
+        assert.are.equal("B", ns.Route().legs[1].to.title)
+        ns.Route_Clear()
+        assert.is_nil(ns.Route())
+    end)
+
+    it("Set forgets the route and goes to one spot", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        ns.Route_Set(stop(0.6, 0.6, "Only"))
+        assert.are.equal(1, #ns.Route_Stops())
+        assert.are.equal("Only", ns.Route_Stops()[1].title)
+    end)
+
+    it("refuses points with no place", function()
+        assert.is_false(ns.Route_Add({ title = "nowhere" }))
+        assert.is_false(ns.Route_Set(nil))
+    end)
+
+    it("reaching a stop takes it off and goes on to the next", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        ns.Route_Add(stop(0.5, 0.5, "B"))
+        StandAt(0.3, 0.302)
+        Elapse(0.5)
+        assert.are.equal(1, #ns.Route_Stops())
+        assert.are.equal("B", ns.Route().legs[1].to.title)
+        assert.matches("You have arrived: A", WowMock.printed[#WowMock.printed], 1, true)
+    end)
+
+    it("the last stop reached leaves no route", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        StandAt(0.3, 0.3)
+        Elapse(0.5)
+        assert.is_nil(ns.Route())
+    end)
+
+    it("by a flight master, the next thing to do is the flight", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        local leg = ns.Route_CurrentLeg()
+        assert.are.equal("fly", leg.kind)
+        assert.are.equal("Fly to Node 2", ns.Route_Instruction())
+        local target = ns.Route_Target()
+        assert.are.equal(At(0.1, 0.1).x, target.x) -- the arrow stays on the master
+    end)
+
+    it("on the way to a flight master, says which", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        assert.are.equal("Go to the flight master: Node 1", ns.Route_Instruction())
+    end)
+
+    it("plans again when the flight lands", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        StandAt(0.9, 0.9)
+        WowMock.onTaxi = false
+        Elapse(0.5)
+        local legs = ns.Route().legs
+        assert.are.equal(1, #legs)
+        assert.are.equal("walk", legs[1].kind)
+    end)
+
+    it("says when the next stop can't be reached", function()
+        ns.Route_Add(stop(0.3, 0.3, "Near"))
+        ns.Route_Add(At(0.5, 0.5, 1))
+        local route = ns.Route()
+        assert.are.equal(2, route.failed)
+        assert.are.equal(1, #route.legs)
+        ns.Route_Remove(1)
+        assert.are.equal("No way found to the next stop.", ns.Route_Instruction())
+    end)
+
+    it("counts the time left from where the player is", function()
+        ns.Route_Add(stop(0.1, 0.62, "South"))
+        assert.near(1000 / 7, ns.Route_SecondsLeft(), 1e-6)
+        StandAt(0.1, 0.37)
+        assert.near(500 / 7, ns.Route_SecondsLeft(), 1e-6)
+    end)
+
+    it("keeps the last legs inside an instance, where the game tells no position", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        WowMock.pos = nil
+        ns.Route_Replan()
+        assert.are.equal(1, #ns.Route().legs)
+        Elapse(0.5)
+    end)
+
+    it("comes back after a reload", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        local saved = NavegaoCharDB
+        local ns2 = LoadAddon()
+        TestTaxi(ns2)
+        StartAddon(ns2, nil, saved)
+        assert.are.equal("A", ns2.Route().legs[1].to.title)
+    end)
+end)
