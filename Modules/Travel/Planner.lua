@@ -38,12 +38,13 @@ local function walkable(a, b, fixed)
     return known
 end
 
--- On foot near the start and the goal, the ground (Terrain.lua) is flooded FLOOD_REACH yards round each: the walks
--- from the start and into the goal go round mountains (and along roads, with "Follow roads"), and carry their way
--- (leg.path). Farther, and between the places in between (masters, docks, home), a walk is a straight line, DETOUR
--- times as long when the ground says it crosses something it can't. With no way at all over the ground (a cliff with a
--- lift, say), the plan is made again over straight lines.
+-- On foot, the walks from the start and into the goal go over the ground (Terrain.lua): round mountains and the sea
+-- (and along roads, with "Follow roads"), carrying their way (leg.path). The fine grid is flooded FLOOD_REACH yards
+-- round each end, the coarse one FAR_REACH (a whole continent) for what lies farther. Between the places in between
+-- (masters, docks, home) a walk is a straight line, DETOUR times as long when the ground says it crosses something it
+-- can't. With no way at all over the ground (a cliff with a lift, say), the plan is made again over straight lines.
 local FLOOD_REACH = 2500
+local FAR_REACH, FAR_MIN = 40000, 8000
 local DETOUR = 1.4
 
 -- Whether the straight line between two points crosses ground the terrain says can't be crossed (sampled every half
@@ -77,6 +78,12 @@ function plan(from, to, opts, useGround)
     local speed = ns.TravelSpeed()
     local fromFlood = useGround and ns.TerrainFlood(from, FLOOD_REACH) or nil
     local toFlood = useGround and ns.TerrainFlood(to, FLOOD_REACH) or nil
+    -- beyond them, the coarse grid (only when the fine one is flooded): twice as far as the goal lies, at least
+    -- FAR_MIN; what lies beyond that is walked in a straight line
+    local direct = ns.Distance(from, to)
+    local farReach = math.min(FAR_REACH, math.max(FAR_MIN, (direct or FAR_REACH) * 2))
+    local fromFar = fromFlood and ns.TerrainFlood(from, farReach, true) or nil
+    local toFar = toFlood and ns.TerrainFlood(to, farReach, true) or nil
 
     local points = { from, to }
     local masters = {} -- index in points -> taxi node
@@ -110,13 +117,15 @@ function plan(from, to, opts, useGround)
                     -- over the ground near the start or the goal; a straight line elsewhere
                     local ground, flood
                     if u == 1 and fromFlood and pv.c == fromFlood.c then
-                        ground, flood = ns.FloodCost(fromFlood, pv), "from"
+                        ground, flood = ns.FloodCost(fromFlood, pv), fromFlood
+                        if not ground and fromFar then ground, flood = ns.FloodCost(fromFar, pv), fromFar end
                     elseif v == 2 and toFlood and pu.c == toFlood.c then
-                        ground, flood = ns.FloodCost(toFlood, pu), "to"
+                        ground, flood = ns.FloodCost(toFlood, pu), toFlood
+                        if not ground and toFar then ground, flood = ns.FloodCost(toFar, pu), toFar end
                     end
                     if ground then
-                        list[#list + 1] = { v, ground / speed, { kind = "walk", flood = flood } }
-                    elseif d > FLOOD_REACH or not ((u == 1 and fromFlood) or (v == 2 and toFlood)) then
+                        list[#list + 1] = { v, ground / speed, { kind = "walk", flood = flood, back = v == 2 and u ~= 1 } }
+                    elseif d > farReach or not ((u == 1 and fromFlood) or (v == 2 and toFlood)) then
                         local yards = (useGround and blockedLine(pu, pv)) and d * DETOUR or d
                         list[#list + 1] = { v, yards / speed, { kind = "walk" } }
                     end
@@ -170,15 +179,15 @@ function plan(from, to, opts, useGround)
         leg.to = points[at]
         leg.seconds = p[2]
         -- the way over the ground: from the start's flood, or into the goal's (walked backwards)
-        if leg.flood == "from" then
-            leg.path = ns.FloodPath(fromFlood, points[at])
-        elseif leg.flood == "to" then
-            local back = ns.FloodPath(toFlood, points[p[1]]) or {}
+        if leg.flood and not leg.back then
+            leg.path = ns.FloodPath(leg.flood, points[at])
+        elseif leg.flood then
+            local back = ns.FloodPath(leg.flood, points[p[1]]) or {}
             local path = {}
             for i = #back, 1, -1 do path[#path + 1] = back[i] end
             leg.path = path
         end
-        leg.flood = nil
+        leg.flood, leg.back = nil, nil
         table.insert(legs, 1, leg)
         at = p[1]
     end

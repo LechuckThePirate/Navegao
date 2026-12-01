@@ -143,4 +143,34 @@ describe("Terrain", function()
         roads:Click()
         assert.is_true(NavegaoCharDB.options.followRoads)
     end)
+
+    it("a long walk, beyond the fine grid's reach, goes round on the coarse grid", function()
+        -- a grid of 256 x 256 chunks (8533 yards) from chunk 512: a ridge down column 640, open at its south end
+        local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local rows = {}
+        for gy = 512, 767 do
+            local r = ""
+            for gx = 512, 767, 6 do
+                local v = 0
+                for b = 0, 5 do if gx + b >= 638 and gx + b <= 642 and gy <= 700 then v = v + 2 ^ b end end
+                r = r .. B64:sub(v + 1, v + 1)
+            end
+            rows[#rows + 1] = r
+        end
+        ns.STEEP = { [0] = { 32, 32, 256, 256, rows } }
+        local function point(gx, gy)
+            local x, y = ns.CellCenter(gx, gy)
+            return ns.Point(0, x, y)
+        end
+        local from, to = point(560, 600), point(720, 600) -- 5333 yards apart, the ridge between
+        local legs, seconds = ns.Plan(from, to)
+        assert.are.equal(1, #legs)
+        local around = false
+        for _, p in ipairs(legs[1].path) do
+            local _, gy = ns.CellOf(p.x, p.y)
+            if gy > 700 or gy < 512 then around = true end -- by one end (north of the grid, the ground is open)
+        end
+        assert.is_true(around)
+        assert.is_true(seconds > ns.Distance(from, to) / 7 * 1.2)
+    end)
 end)

@@ -59,8 +59,14 @@ local function avoidMountains()
     return ns.Option("avoidMountains", true)
 end
 
--- What a yard of the cell costs (nil: not crossable).
-local function cellCost(c, gx, gy, free)
+-- Two grids: the chunks themselves (scale 1), for near the start and the goal, and cells of COARSE x COARSE chunks
+-- (133 yards), for the long way: a whole continent is some twenty thousand of them, so a flood over it all is quick.
+-- A coarse cell can't be crossed when most of its chunks can't (so a pass through it stays open), and is a road
+-- when any of its chunks is.
+local COARSE = 4
+
+-- What a yard of a chunk costs (nil: not crossable).
+local function chunkCost(c, gx, gy, free)
     if not free then
         if avoidMountains() and ns.IsSteepCell(c, gx, gy) then return nil end
         local x, y = ns.CellCenter(gx, gy)
@@ -68,6 +74,38 @@ local function cellCost(c, gx, gy, free)
     end
     if followRoads() and not ns.IsRoadCell(c, gx, gy) then return OFFROAD end
     return 1
+end
+
+local coarseCache, coarseKey = {}, nil
+local function coarseCost(c, cx, cy)
+    local settings = tostring(followRoads()) .. tostring(avoidMountains())
+    if settings ~= coarseKey then coarseCache, coarseKey = {}, settings end
+    local k = c * 2 ^ 32 + cy * 65536 + cx
+    local v = coarseCache[k]
+    if v == nil then
+        local blocked, road = 0, false
+        for dy = 0, COARSE - 1 do
+            for dx = 0, COARSE - 1 do
+                local gx, gy = cx * COARSE + dx, cy * COARSE + dy
+                if not chunkCost(c, gx, gy, false) then blocked = blocked + 1 end
+                road = road or ns.IsRoadCell(c, gx, gy)
+            end
+        end
+        if blocked * 2 > COARSE * COARSE then
+            v = false
+        else
+            v = (followRoads() and not road) and OFFROAD or 1
+        end
+        coarseCache[k] = v
+    end
+    return v or nil
+end
+
+-- What a yard of a cell of that scale costs (nil: not crossable).
+local function cellCost(c, gx, gy, free, scale)
+    if scale == 1 then return chunkCost(c, gx, gy, free) end
+    if free then return (followRoads() and OFFROAD) or 1 end
+    return coarseCost(c, gx, gy)
 end
 
 ------------------------------------------------------------------------------------------------- the flood
@@ -108,12 +146,23 @@ local function unkey(k) return k % 65536, math.floor(k / 65536) end
 local STEPS = { { 1, 0, 1 }, { -1, 0, 1 }, { 0, 1, 1 }, { 0, -1, 1 },
     { 1, 1, math.sqrt(2) }, { 1, -1, math.sqrt(2) }, { -1, 1, math.sqrt(2) }, { -1, -1, math.sqrt(2) } }
 
--- Floods the grid from a point, up to `reach` yards (as the cells cost them): { c, cost = { [cell] = yards },
--- prev = { [cell] = cell }, from = cell }; nil without terrain data for the continent.
-function ns.TerrainFlood(p, reach)
+-- The cell of a world point at a scale, and a cell's middle.
+local function cellAt(x, y, scale)
+    local gx, gy = ns.CellOf(x, y)
+    return math.floor(gx / scale), math.floor(gy / scale)
+end
+local function centerAt(gx, gy, scale)
+    return ORIGIN - (gy + 0.5) * CHUNK * scale, ORIGIN - (gx + 0.5) * CHUNK * scale
+end
+
+-- Floods the grid of that scale (1, the default, or "coarse") from a point, up to `reach` yards (as the cells cost
+-- them): { c, scale, cost = { [cell] = yards }, prev = { [cell] = cell } }; nil without terrain data for the continent.
+function ns.TerrainFlood(p, reach, coarse)
     if not (p and ns.TerrainKnown(p.c)) then return nil end
-    local c = p.c
-    local sx, sy = ns.CellOf(p.x, p.y)
+    local c, scale = p.c, coarse and COARSE or 1
+    local size = CHUNK * scale
+    local sx, sy = cellAt(p.x, p.y, scale)
+    local free = scale == 1 and FREE_RADIUS or 1
     local start = key(sx, sy)
     local cost, prev, done = { [start] = 0 }, {}, {}
     local heap = {}
@@ -124,14 +173,14 @@ function ns.TerrainFlood(p, reach)
         if not done[k] then
             done[k] = true
             local gx, gy = unkey(k)
-            for _, s in ipairs(STEPS) do
-                local nx, ny = gx + s[1], gy + s[2]
+            for _, st in ipairs(STEPS) do
+                local nx, ny = gx + st[1], gy + st[2]
                 local nk = key(nx, ny)
                 if not done[nk] then
-                    local free = math.abs(nx - sx) <= FREE_RADIUS and math.abs(ny - sy) <= FREE_RADIUS
-                    local unit = cellCost(c, nx, ny, free)
+                    local near = math.abs(nx - sx) <= free and math.abs(ny - sy) <= free
+                    local unit = cellCost(c, nx, ny, near, scale)
                     if unit then
-                        local nd = d + s[3] * CHUNK * unit
+                        local nd = d + st[3] * size * unit
                         if nd <= reach and (not cost[nk] or nd < cost[nk]) then
                             cost[nk], prev[nk] = nd, k
                             push(heap, nk, nd)
@@ -141,41 +190,40 @@ function ns.TerrainFlood(p, reach)
             end
         end
     end
-    return { c = c, cost = cost, prev = prev, from = start, x = p.x, y = p.y }
+    return { c = c, scale = scale, cost = cost, prev = prev, x = p.x, y = p.y }
 end
 
--- What reaching a point costs from a flood (yards), the cells right round it counting as it; nil when not reached.
-function ns.FloodCost(flood, p)
+-- The reached cell nearest in cost to a point (the cells right round it counting as it), and what it costs.
+local function landing(flood, p)
     if not (flood and p and p.c == flood.c) then return nil end
-    local gx, gy = ns.CellOf(p.x, p.y)
-    local best
-    for dy = -FREE_RADIUS, FREE_RADIUS do
-        for dx = -FREE_RADIUS, FREE_RADIUS do
-            local d = flood.cost[key(gx + dx, gy + dy)]
+    local scale = flood.scale
+    local gx, gy = cellAt(p.x, p.y, scale)
+    local r = scale == 1 and FREE_RADIUS or 1
+    local bestK, best
+    for dy = -r, r do
+        for dx = -r, r do
+            local kk = key(gx + dx, gy + dy)
+            local d = flood.cost[kk]
             if d then
-                d = d + math.sqrt(dx * dx + dy * dy) * CHUNK
-                if not best or d < best then best = d end
+                d = d + math.sqrt(dx * dx + dy * dy) * CHUNK * scale
+                if not best or d < best then bestK, best = kk, d end
             end
         end
     end
-    return best
+    return bestK, best
+end
+
+-- What reaching a point costs from a flood (yards); nil when not reached.
+function ns.FloodCost(flood, p)
+    local _, cost = landing(flood, p)
+    return cost
 end
 
 -- The way from the flood's start to a point: the cells' middles between them, the straight runs left out (a point
 -- is kept only where the way turns). nil when not reached.
 function ns.FloodPath(flood, p)
-    if not ns.FloodCost(flood, p) then return nil end
-    local gx, gy = ns.CellOf(p.x, p.y)
-    local k, best = nil, nil
-    for dy = -FREE_RADIUS, FREE_RADIUS do
-        for dx = -FREE_RADIUS, FREE_RADIUS do
-            local kk = key(gx + dx, gy + dy)
-            local d = flood.cost[kk]
-            if d and (not best or d + math.sqrt(dx * dx + dy * dy) * CHUNK < best) then
-                k, best = kk, d + math.sqrt(dx * dx + dy * dy) * CHUNK
-            end
-        end
-    end
+    local k = landing(flood, p)
+    if not k then return nil end
     local cells = {}
     while k do
         table.insert(cells, 1, k)
@@ -188,7 +236,7 @@ function ns.FloodPath(flood, p)
         local bx, by = unkey(cells[i])
         local dx, dy = bx - ax, by - ay
         if lastDx and (dx ~= lastDx or dy ~= lastDy) then
-            local x, y = ns.CellCenter(ax, ay)
+            local x, y = centerAt(ax, ay, flood.scale)
             out[#out + 1] = ns.Point(flood.c, x, y)
         end
         lastDx, lastDy = dx, dy
