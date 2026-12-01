@@ -19,7 +19,7 @@ ns.TILE_YARDS = TILE
 local TITLE_H = 26
 local MIN_SPAN, MAX_SPAN = 150, 120000 -- yards across the map, zoomed in and out the most
 local DEFAULT_SPAN = 1200
-local BACKGROUND = { 0.05, 0.08, 0.12 }
+local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep water
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
@@ -117,7 +117,17 @@ end
 -- [0.5, 2], so it never gets extreme. Heading up the tiles are turned one by one instead, each around its own
 -- center, so that is done only for the few of a near view (a farther one shows north up).
 local HEADING_MIN_PX = 24 -- heading up only while a tile is at least this big
+-- The drawn map (DrawnMap.lua) takes over from the minimap as the map zooms out: from DRAWN_FROM yards across it
+-- shows over the tiles, fading in, and from DRAWN_FULL it alone shows (the tiles, thousands far out, are hidden).
+local DRAWN_FROM, DRAWN_FULL = 2500, 5000
+local BORDER = { 0.95, 0.86, 0.62, 0.6 }   -- between zones
+local MY_BORDER = { 1, 0.82, 0, 1 }        -- round the player's zone
+local BORDER_PX, MY_BORDER_PX = 1.5, 2.5
 local tileTex = {}        -- [c * 10000 + X * 100 + Y] = texture
+local drawnTex = {}       -- [c] = { textures of the drawn pieces }, made the first time the continent is drawn far out
+local borderLines = {}    -- [c] = { lines between zones }, made once its zones are known
+local borderK, borderZone -- the canvas scale and the player's zone the borders were last drawn for
+local continentsInView
 local shown = {}          -- the keys shown now
 local unit                -- canvas units per yard (nil: tiles to be placed again)
 local lastRange           -- the tile ranges last shown, to skip the work when they haven't changed
@@ -126,7 +136,7 @@ local turning = false     -- tiles laid out turned (heading up)
 local function tileTexture(key, id)
     local t = tileTex[key]
     if t then return t end
-    t = screen.canvas:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t = screen.tilesLayer:CreateTexture(nil, "BACKGROUND", nil, 1)
     t:SetTexture(id)
     t.fileID, t.key = id, key
     tileTex[key] = t
@@ -150,6 +160,69 @@ local function placeStill(t)
     t:SetRotation(0)
 end
 
+-- A drawn piece's fixed place on the canvas (its center and size in world yards, moved to the atlas).
+local function placeDrawn(t)
+    local p, o = t.piece, ATLAS[t.c]
+    local seam = 1 / (view.scale / unit)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", screen.canvas, "CENTER", -(p.y + o.y) * unit, (p.x + o.x) * unit)
+    t:SetSize(p.w * unit + seam, p.h * unit + seam)
+end
+
+local function placeBorder(l)
+    local s, o = l.segment, ATLAS[l.c]
+    l:SetStartPoint("CENTER", screen.canvas, -(s.y1 + o.y) * unit, (s.x1 + o.x) * unit)
+    l:SetEndPoint("CENTER", screen.canvas, -(s.y2 + o.y) * unit, (s.x2 + o.x) * unit)
+end
+
+local function makeDrawn(c)
+    if drawnTex[c] then return end
+    drawnTex[c] = {}
+    for _, p in ipairs(ns.DrawnPieces(c)) do
+        local t = screen.drawnLayer:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(p.file)
+        t:SetTexCoord(0, p.u, 0, p.v)
+        t.piece, t.c = p, c
+        placeDrawn(t)
+        table.insert(drawnTex[c], t)
+    end
+end
+
+local function makeBorders(c)
+    if borderLines[c] then return end
+    local segments = ns.ZoneBorders(c)
+    if #segments == 0 then return end -- the zones are still being asked for
+    borderLines[c] = {}
+    for _, s in ipairs(segments) do
+        local l = screen.bordersLayer:CreateLine(nil, "OVERLAY")
+        l.segment, l.c = s, c
+        placeBorder(l)
+        table.insert(borderLines[c], l)
+    end
+    borderK = nil -- thickness and colours to be set
+end
+
+-- The borders' thickness (constant on screen: the canvas' scale divides it) and colour (the player's zone in gold).
+local function styleBorders(k)
+    local mine = ns.ZoneAt(ns.PlayerPoint())
+    if borderK == k and borderZone == mine then return end
+    borderK, borderZone = k, mine
+    for _, list in pairs(borderLines) do
+        for _, l in ipairs(list) do
+            local own = mine and (l.segment.a == mine or l.segment.b == mine)
+            local color = own and MY_BORDER or BORDER
+            l:SetColorTexture(color[1], color[2], color[3], color[4])
+            l:SetThickness((own and MY_BORDER_PX or BORDER_PX) / k)
+        end
+    end
+end
+
+-- The zones of continent c are known (DrawnMap.lua): its borders can be drawn.
+function ns.Screen_ZonesReady()
+    lastRange = nil
+    if ns.Screen_Update then ns.Screen_Update() end
+end
+
 local function showRange(w, h)
     local wanted, sig = {}, {}
     for _, c in ipairs(CONTINENTS) do
@@ -169,11 +242,15 @@ end
 
 local function drawWorld(w, h)
     local canvas = screen.canvas
-    local turn = view.angle ~= 0 and TILE * view.scale >= HEADING_MIN_PX
+    local drawn = math.max(0, math.min(1, (w / view.scale - DRAWN_FROM) / (DRAWN_FULL - DRAWN_FROM)))
+    local turn = view.angle ~= 0 and drawn == 0 and TILE * view.scale >= HEADING_MIN_PX
     if not turn and view.angle ~= 0 then view.angle = 0 end -- too far out to turn: north up
     if turn then
         -- heading up: every tile in view placed and turned around its own center, in screen pixels
         turning, unit, lastRange = true, nil, nil
+        screen.tilesLayer:Show()
+        screen.drawnLayer:Hide()
+        screen.bordersLayer:Hide() -- (lines don't turn)
         canvas:SetScale(1)
         canvas:ClearAllPoints()
         canvas:SetPoint("CENTER", screen.map, "CENTER", 0, 0)
@@ -196,10 +273,23 @@ local function drawWorld(w, h)
         turning, unit, lastRange = false, view.scale, nil
         k = 1
         for _, t in pairs(tileTex) do placeStill(t) end
+        for _, list in pairs(drawnTex) do for _, t in ipairs(list) do placeDrawn(t) end end
+        for _, list in pairs(borderLines) do for _, l in ipairs(list) do placeBorder(l) end end
+        borderK = nil
     end
     canvas:SetScale(k)
     canvas:ClearAllPoints()
     canvas:SetPoint("CENTER", screen.map, "CENTER", view.y * unit, -view.x * unit) -- minus the center's east, north
+    -- the drawn map over the tiles, fading in as the map zooms out; the zones' borders over both
+    local visible = continentsInView(w, h)
+    screen.drawnLayer:SetShown(drawn > 0)
+    screen.drawnLayer:SetAlpha(drawn)
+    if drawn > 0 then for _, c in ipairs(visible) do makeDrawn(c) end end
+    for _, c in ipairs(visible) do makeBorders(c) end
+    screen.bordersLayer:Show()
+    styleBorders(k)
+    screen.tilesLayer:SetShown(drawn < 1)
+    if drawn >= 1 then return end
     local wanted, sig = showRange(w, h)
     if sig == lastRange then return end
     lastRange = sig
@@ -303,7 +393,7 @@ local function pinFrame(i)
 end
 
 -- The continents an atlas view touches (their pins are asked for).
-local function continentsInView(w, h)
+function continentsInView(w, h)
     local out = {}
     local r = math.sqrt(w * w + h * h) / 2 / view.scale
     for _, c in ipairs(CONTINENTS) do
@@ -338,6 +428,37 @@ local function drawPins(w, h)
         end
     end
     for i = n + 1, #pins do pins[i]:Hide() end
+end
+
+-- The zones' names, at the middle of each (DrawnMap.lua), from LABELS_FROM yards across: closer in, the zone is
+-- plain from the title bar. The player's zone in white, the others in gold.
+local LABELS_FROM = 1800
+local labels = {}
+local function drawLabels(w, h)
+    local n = 0
+    if w / view.scale >= LABELS_FROM then
+        local mine = ns.ZoneAt(ns.PlayerPoint())
+        for _, c in ipairs(continentsInView(w, h)) do
+            for _, z in ipairs(ns.ZoneLabels(c)) do
+                n = n + 1
+                local f = labels[n]
+                if not f then
+                    f = CreateFrame("Frame", nil, screen.overlay)
+                    f:SetSize(1, 1)
+                    f:SetFrameLevel(screen.overlay:GetFrameLevel() + 1)
+                    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                    f.text:SetPoint("CENTER")
+                    f.text:SetShadowOffset(1, -1)
+                    labels[n] = f
+                end
+                f.text:SetText(z.name)
+                if z.zone == mine then f.text:SetTextColor(1, 1, 1) else f.text:SetTextColor(1, 0.82, 0) end
+                f.zone = z.zone
+                placeMark(f, ns.Point(c, z.x, z.y), w, h)
+            end
+        end
+    end
+    for i = n + 1, #labels do labels[i]:Hide() end
 end
 
 local function drawMarks(w, h)
@@ -375,8 +496,11 @@ function ns.Screen_Update()
     local w, h = size()
     drawWorld(w, h)
     drawRoute()
+    drawLabels(w, h)
     drawPins(w, h)
     drawMarks(w, h)
+    local zone = here and ns.ZoneName(here)
+    screen.title.text:SetText("|cff5fd3f0Navegao!!|r" .. (zone and ("  |cffffffff" .. zone .. "|r") or ""))
     if here then
         placeMark(screen.player, here, w, h)
         screen.player.arrow:SetRotation(facing + view.angle)
@@ -535,6 +659,15 @@ local function create()
     local canvas = CreateFrame("Frame", nil, map)
     canvas:SetSize(1, 1)
     screen.canvas = canvas
+    -- on the canvas, bottom to top: the minimap's tiles, the drawn map, the zones' borders
+    local function layer(level)
+        local f = CreateFrame("Frame", nil, canvas)
+        f:SetSize(1, 1)
+        f:SetPoint("CENTER")
+        f:SetFrameLevel(canvas:GetFrameLevel() + level)
+        return f
+    end
+    screen.tilesLayer, screen.drawnLayer, screen.bordersLayer = layer(1), layer(2), layer(3)
     local overlay = CreateFrame("Frame", nil, map)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(map:GetFrameLevel() + 5)

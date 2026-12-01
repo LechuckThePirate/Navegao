@@ -7,6 +7,7 @@ codes = true
 exclude_files = {
     "Data/*/Taxi.lua", -- generated
     "Data/*/Minimap.lua", -- generated
+    "Data/*/Overlays.lua", -- generated
     "tools/",
     ".github/",
 }

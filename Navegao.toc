@@ -14,6 +14,7 @@ Localization\Locale.lua
 Localization\esES.lua
 Data\Forever\Taxi.lua
 Data\Forever\Minimap.lua
+Data\Forever\Overlays.lua
 Modules\Core\Settings.lua
 Modules\Core\Geo.lua
 Modules\Travel\Taxi.lua
@@ -25,6 +26,7 @@ Modules\UI\Arrow.lua
 Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
 Modules\UI\Layers.lua
+Modules\UI\DrawnMap.lua
 Modules\UI\Screen.lua
 Modules\API\API.lua
 Navegao.lua

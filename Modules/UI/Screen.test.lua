@@ -24,7 +24,7 @@ describe("Screen", function()
     end
 
     local function shownTiles(s)
-        return WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas and f.fileID and f:IsShown() end)
+        return WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.tilesLayer and f.fileID and f:IsShown() end)
     end
 
     describe("geometry", function()
@@ -93,10 +93,10 @@ describe("Screen", function()
 
     it("reuses the tiles' textures as the player moves", function()
         local s = open()
-        local before = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas end)
+        local before = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.tilesLayer end)
         StandAt(0.9, 0.9)
         ns.Screen_Update()
-        local after = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.canvas end)
+        local after = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.tilesLayer end)
         assert.is_true(after - before <= 12)
     end)
 
@@ -216,14 +216,25 @@ describe("Screen", function()
             assert.are.equal(2, #lines) -- the jump home, then the walk
         end)
 
-        it("zoomed far out, still draws the minimap tiles, moving and scaling the canvas instead of each tile", function()
+        it("zoomed out, the drawn map takes over from the tiles; the canvas is moved and scaled, not each piece", function()
+            ns.MAP_OVERLAYS = { [100] = { { 256, 256, 373, 206, 77, { 11 } } } }
             local s = open()
+            s.map._scripts.OnMouseWheel(s.map, -3) -- 2344 yards across: tiles only
+            assert.is_false(s.drawnLayer:IsShown())
+            s.map._scripts.OnMouseWheel(s.map, -2) -- 3662: the drawn map fading in over the tiles
+            assert.is_true(s.drawnLayer:IsShown())
+            assert.is_true(s.tilesLayer:IsShown())
+            local alpha = s.drawnLayer:GetAlpha()
+            assert.is_true(alpha > 0 and alpha < 1)
             for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
-            assert.is_true(#shownTiles(s) >= 36) -- every test tile in view
+            assert.are.equal(1, s.drawnLayer:GetAlpha())
+            assert.is_false(s.tilesLayer:IsShown()) -- thousands of tiles far out: not drawn at all
+            local piece = WowMock.Find(function(f) return f.piece and f._parent == s.drawnLayer end)
+            assert.is_not_nil(piece)
             local k = s.canvas:GetScale()
             assert.is_true(k >= 0.5 and k <= 2)
-            -- panning moves only the canvas: the tile keeps its place on it
-            local tile = WowMock.Find(function(f) return f.fileID == 503333 end)
+            -- panning moves only the canvas: the piece keeps its place on it
+            local tile = piece
             local placed = { tile._set.SetPoint[4], tile._set.SetPoint[5] }
             local canvasBefore = s.canvas._set.SetPoint[4]
             WowMock.cursor = { 0, 0 }
