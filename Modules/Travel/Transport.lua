@@ -8,6 +8,10 @@ local _, ns = ...
 local SPEED = 30        -- yards a second along the path
 local LOAD_TIME = 15    -- the loading screen when the ride changes continent
 local SAME_DOCK = 50    -- docks closer than this are one (a path calling twice at the same pier)
+-- The other faction's boats and zeppelins can be boarded too, past its guards: counted this much slower, so they are
+-- taken only when nothing else gets there (a Horde player bound for Teldrassil), and the route says so.
+-- A rogue, in stealth, just walks aboard.
+local HOSTILE_PENALTY, ROGUE_PENALTY = 600, 120
 
 local transports -- built from the data on first use
 local function build()
@@ -24,10 +28,11 @@ local function build()
     return transports
 end
 
-function ns.TransportUsable(t)
+-- Whether the transport's docks are the other faction's.
+function ns.TransportHostile(t)
     local faction = UnitFactionGroup("player")
-    if faction == "Horde" then return t.horde end
-    if faction == "Alliance" then return t.alliance end
+    if faction == "Horde" then return not t.horde end
+    if faction == "Alliance" then return not t.alliance end
     return false
 end
 
@@ -44,25 +49,23 @@ local function ride(t, i, j)
     return seconds
 end
 
--- The docks the player can sail or fly from, one per place: { c, x, y, transport, places = { dock indexes there } }.
+-- The docks, one per place: { c, x, y, transport, indexes = { the transport's docks there } }.
 function ns.TransportDocks()
     local out = {}
     for _, t in ipairs(build()) do
-        if ns.TransportUsable(t) then
-            local places = {}
-            for i, d in ipairs(t.docks) do
-                local same
-                for _, p in ipairs(places) do
-                    if p.c == d.c and (p.x - d.x) ^ 2 + (p.y - d.y) ^ 2 < SAME_DOCK * SAME_DOCK then same = p break end
-                end
-                if same then
-                    table.insert(same.indexes, i)
-                else
-                    places[#places + 1] = { c = d.c, x = d.x, y = d.y, transport = t, indexes = { i } }
-                end
+        local places = {}
+        for i, d in ipairs(t.docks) do
+            local same
+            for _, p in ipairs(places) do
+                if p.c == d.c and (p.x - d.x) ^ 2 + (p.y - d.y) ^ 2 < SAME_DOCK * SAME_DOCK then same = p break end
             end
-            for _, p in ipairs(places) do out[#out + 1] = p end
+            if same then
+                table.insert(same.indexes, i)
+            else
+                places[#places + 1] = { c = d.c, x = d.x, y = d.y, transport = t, indexes = { i } }
+            end
         end
+        for _, p in ipairs(places) do out[#out + 1] = p end
     end
     return out
 end
@@ -78,5 +81,10 @@ function ns.TransportTrip(from, to)
             if not best or s < best then best = s end
         end
     end
-    return t.loop / 2 + best
+    local penalty = 0
+    if ns.TransportHostile(t) then
+        local _, class = UnitClass("player")
+        penalty = class == "ROGUE" and ROGUE_PENALTY or HOSTILE_PENALTY
+    end
+    return t.loop / 2 + best + penalty
 end

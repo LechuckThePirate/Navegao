@@ -80,7 +80,7 @@ end
 local function updateTomTom()
     local target = ns.Route_Target()
     if not target then clearTomTom() return end
-    local map, x, y = ns.MapFromPoint(target)
+    local map, x, y = ns.ZoneOf(target)
     if not map then clearTomTom() return end
     local key = ("%d:%.4f:%.4f"):format(map, x, y)
     if key == tomtomKey then return end

@@ -6,7 +6,8 @@ local _, ns = ...
 --   { kind = "boat" | "zeppelin", to = point, transport }  a boat or zeppelin, from the dock the walk before ended at
 --   { kind = "hearth", to = point }                       the hearthstone
 -- each with its `seconds`. A graph of the start, the goal, the flight masters the character knows and its home;
--- walking joins any two on the same continent (straight lines: roads and mountains come later), flights join known
+-- walking joins any two on the same continent when the straight line between them doesn't cross the open sea
+-- (roads and mountains come later), flights join known
 -- masters, boats and zeppelins join their docks, and the hearthstone goes home from the start. Dijkstra over it (a few dozen nodes).
 
 ns.ARRIVE_YARDS = 15 -- closer than this to a leg's end, it is done
@@ -21,6 +22,20 @@ function ns.TravelSpeed()
     local forced = ns.Option("speed", nil)
     if forced then return forced end
     return (UnitLevel("player") or 1) >= 40 and 11.2 or 7
+end
+
+-- Whether a walk between two points stays on land, kept for the places that don't move (masters, docks, home): the
+-- start and the goal are looked at each time.
+local walkCache = {}
+local function walkable(a, b, fixed)
+    if not fixed then return ns.WalkableLine(a, b) end
+    local key = ("%d:%d:%d>%d:%d"):format(a.c, math.floor(a.x), math.floor(a.y), math.floor(b.x), math.floor(b.y))
+    local known = walkCache[key]
+    if known == nil then
+        known = ns.WalkableLine(a, b)
+        walkCache[key] = known
+    end
+    return known
 end
 
 -- opts: hearth = false to leave the hearthstone out (it was used earlier in the route).
@@ -57,7 +72,7 @@ function ns.Plan(from, to, opts)
         for v = 2, #points do
             if v ~= u then
                 local d = ns.Distance(pu, points[v])
-                if d then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
+                if d and walkable(pu, points[v], u > 2 and v > 2) then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
             end
         end
         local mu = masters[u]
@@ -74,7 +89,10 @@ function ns.Plan(from, to, opts)
         if du then
             for v, dv in pairs(docks) do
                 local seconds = ns.TransportTrip(du, dv)
-                if seconds then list[#list + 1] = { v, seconds, { kind = du.transport.kind, transport = du.transport.id } } end
+                if seconds then
+                    list[#list + 1] = { v, seconds, { kind = du.transport.kind, transport = du.transport.id,
+                        hostile = ns.TransportHostile(du.transport) or nil } }
+                end
             end
         end
         if u == 1 and home then list[#list + 1] = { home, ns.HEARTH_TIME, { kind = "hearth" } } end

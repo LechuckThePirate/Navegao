@@ -2,14 +2,16 @@
 
 ## Unreleased
 
-- New: routes from where you stand to one or more stops, on foot, by flight path and with the hearthstone, the fastest
+- New: routes from where you stand to one or more stops, on foot (never across the open sea), by flight path and with
+  the hearthstone, the fastest
   way the character can take.
 - New: every flight master and leg of the Forever client, from its own flight tables; the ones your character knows
   are learnt each time you open a flight master's map, and each flight you take is timed for better estimates.
 - New: an arrow that follows the route, or TomTom's arrow fed with each leg when TomTom is installed.
 - New: the route drawn on the world map; Alt-click the map to add a stop.
 - New: boats and zeppelins (the old ports' and Forever's new ones), from the client's own tables; the route takes
-  them to change continent or go along a coast, the average wait at the dock included.
+  them to change continent or go along a coast, the average wait at the dock included; the other faction's too
+  when nothing else gets there (a rogue slips aboard far more easily).
 - New: `NavegaoAPI` for other addons.
 - New: Navegao's window (`/navegao`): its own map on top and the route under it (what to do now, the time left, the
   legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles at any

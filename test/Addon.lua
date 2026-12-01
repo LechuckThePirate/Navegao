@@ -78,6 +78,7 @@ function TestTaxi(ns)
         { 4, 3, 100, 1600, 0 },
     }
     ns.TRANSPORTS = {} -- none, unless a test adds one (TestBoat)
+    ns.MINIMAP_TILES = {} -- no land data: land everywhere, unless a test says where
 end
 
 -- A boat between Testland's east coast (0.95, 0.5) and Farland's west coast (0.05, 0.5), 3000 yards each way,

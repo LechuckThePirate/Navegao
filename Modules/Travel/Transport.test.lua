@@ -14,14 +14,48 @@ describe("Transport", function()
         return out
     end
 
-    it("has a dock per place, for the transports of the player's faction", function()
+    it("has a dock per place; the other faction's are hostile and counted ten minutes slower", function()
         ns.TRANSPORTS[1][4] = false -- the Horde's only (a zeppelin)
-        assert.are.equal(0, #ns.TransportDocks())
-        WowMock.faction = "Horde"
         local docks = ns.TransportDocks()
         assert.are.equal(2, #docks)
         assert.are.equal(0, docks[1].c)
         assert.are.equal(1, docks[2].c)
+        assert.is_true(ns.TransportHostile(docks[1].transport))
+        local slow = ns.TransportTrip(docks[1], docks[2])
+        WowMock.faction = "Horde"
+        assert.is_false(ns.TransportHostile(docks[1].transport))
+        assert.near(slow - 600, ns.TransportTrip(docks[1], docks[2]), 1e-6)
+    end)
+
+    it("a rogue slips aboard the other faction's boats: two minutes, not ten", function()
+        ns.TRANSPORTS[1][4] = false
+        local docks = ns.TransportDocks()
+        local warrior = ns.TransportTrip(docks[1], docks[2])
+        WowMock.class = "ROGUE"
+        assert.near(warrior - 600 + 120, ns.TransportTrip(docks[1], docks[2]), 1e-6)
+    end)
+
+    it("takes the other faction's boat when nothing else gets there, and says so", function()
+        ns.TRANSPORTS[1][4] = false
+        ns.Route_Add(At(0.2, 0.5, 1))
+        assert.is_true(ns.Route().legs[2].hostile)
+        assert.matches("(enemy docks)", ns.Route_Instruction(), 1, true)
+    end)
+
+    it("never walks over the open sea, and the same coast is walked", function()
+        -- land: Testland's tiles 32 to 35 each way, but sea in tile column X = 34 (map x 0.53 to 0.8), north half only
+        ns.MINIMAP_TILES = { [0] = {} }
+        for tx = 32, 35 do
+            for ty = 32, 35 do
+                if not (tx == 34 and ty <= 33) then ns.MINIMAP_TILES[0][tx * 100 + ty] = 1 end
+            end
+        end
+        local function land(p) return ns.IsLand(p.c, p.x, p.y) end
+        assert.is_true(land(At(0.1, 0.2)))
+        assert.is_false(land(At(0.6, 0.2)))
+        assert.is_false(ns.WalkableLine(At(0.1, 0.2), At(0.9, 0.2))) -- across 533 yards of sea
+        assert.is_true(ns.WalkableLine(At(0.1, 0.9), At(0.9, 0.9)))  -- along the south, all land
+        assert.is_nil(ns.Plan(At(0.1, 0.2), At(0.9, 0.2), { hearth = false })) -- no master or boat to go round by
     end)
 
     it("a trip is half the loop's wait, the ride and the loading screen between continents", function()

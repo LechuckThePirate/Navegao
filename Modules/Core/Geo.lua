@@ -37,6 +37,35 @@ function ns.PlayerPoint()
     return ns.Point(instance, x, y)
 end
 
+-- Whether a world point is on land: the game ships no minimap tile for the open sea. A continent with no tiles in the
+-- data (one the client added) counts as land everywhere.
+local TILE = 1600 / 3
+function ns.IsLand(c, x, y)
+    local tiles = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c]
+    if not tiles or next(tiles) == nil then return true end
+    return tiles[math.floor(32 - y / TILE) * 100 + math.floor(32 - x / TILE)] ~= nil
+end
+
+-- Whether one can walk (or swim along a coast) straight from a to b: no stretch of open sea longer than SEA_GAP on the
+-- way, looked at every STEP yards.
+local STEP, SEA_GAP = 150, 450
+function ns.WalkableLine(a, b)
+    if not (a and b) or a.c ~= b.c then return false end
+    local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+    local steps = math.max(1, math.ceil(d / STEP))
+    local sea = 0
+    for i = 0, steps do
+        local t = i / steps
+        if ns.IsLand(a.c, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) then
+            sea = 0
+        else
+            sea = sea + d / steps
+            if sea > SEA_GAP then return false end
+        end
+    end
+    return true
+end
+
 -- Yards between two points; nil on different continents.
 function ns.Distance(a, b)
     if not (a and b) or a.c ~= b.c then return nil end
@@ -81,12 +110,27 @@ function ns.FormatTime(seconds)
     return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
 end
 
+-- The zone a point is in, and where on its map: the client's own answer for its continent's map at that spot
+-- (C_Map.GetMapInfoAtPosition); a world position alone only gives the continent. mapID, x, y (0-1), or nil.
+function ns.ZoneOf(p)
+    local continent = ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[p.c]
+    if continent and C_Map.GetMapInfoAtPosition then
+        local _, cx, cy = ns.MapFromPoint(p, continent)
+        local info = cx and C_Map.GetMapInfoAtPosition(continent, cx, cy)
+        if info and info.mapID and info.mapID ~= continent then
+            local _, x, y = ns.MapFromPoint(p, info.mapID)
+            if x then return info.mapID, x, y end
+        end
+    end
+    return ns.MapFromPoint(p)
+end
+
 -- The name of the zone a point is in ("Wetlands"), in the client's language; kept, as places don't move.
 local zoneNames = {}
 function ns.ZoneName(p)
     local key = ("%d:%d:%d"):format(p.c, math.floor(p.x), math.floor(p.y))
     if zoneNames[key] == nil then
-        local map = ns.MapFromPoint(p)
+        local map = ns.ZoneOf(p)
         local info = map and C_Map.GetMapInfo(map)
         zoneNames[key] = info and info.name or false
     end
@@ -95,7 +139,7 @@ end
 
 -- A name for a point: the zone it is in and where on its map, "Elwynn Forest (42, 65)".
 function ns.PointTitle(p)
-    local map, x, y = ns.MapFromPoint(p)
+    local map, x, y = ns.ZoneOf(p)
     local info = map and C_Map.GetMapInfo(map)
     if not (info and x) then return ns.L["Map"] end
     return ("%s (%.0f, %.0f)"):format(info.name, x * 100, y * 100)

@@ -21,6 +21,7 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["No way there: no flight, boat or zeppelin you can take reaches the next stop."] =
         "No hay ruta: ningún vuelo, barco o zepelín que puedas coger llega a la siguiente parada.",
     ["Boat"] = "Barco",
+    ["(enemy docks)"] = "(muelle enemigo)",
     ["Zeppelin"] = "Zepelín",
     ["Take the boat to %s"] = "Coge el barco a %s",
     ["Take the zeppelin to %s"] = "Coge el zepelín a %s",

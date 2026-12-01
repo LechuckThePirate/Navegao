@@ -10,6 +10,7 @@ local unpackArgs = unpack or table.unpack -- luacheck: ignore 143 (Lua 5.1 lacks
 local function resetState()
     WowMock.level = 20
     WowMock.faction = "Alliance"
+    WowMock.class = "WARRIOR"
     WowMock.locale = nil
     WowMock.cursor = { 0, 0 }
     WowMock.printed = {}
@@ -254,6 +255,7 @@ GetLocale = function() return WowMock.locale or "enUS" end
 UnitLevel = function() return WowMock.level end
 UnitFactionGroup = function() return WowMock.faction end
 UnitName = function() return "Tester" end
+UnitClass = function() return "Class", WowMock.class or "WARRIOR" end
 UnitOnTaxi = function() return WowMock.onTaxi or false end
 UnitPosition = function()
     local p = WowMock.pos

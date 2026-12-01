@@ -129,12 +129,13 @@ function ns.Route_Instruction(leg)
     end
     if leg.kind == "fly" then return L["Fly to %s"]:format(ns.TaxiName(leg.toNode)) end
     if leg.kind == "hearth" then return L["Use your hearthstone (%s)"]:format(leg.to.title or "") end
-    if leg.kind == "boat" then return L["Take the boat to %s"]:format(leg.to.title or "") end
-    if leg.kind == "zeppelin" then return L["Take the zeppelin to %s"]:format(leg.to.title or "") end
+    local enemy = leg.hostile and ("  |cffff5555" .. L["(enemy docks)"] .. "|r") or ""
+    if leg.kind == "boat" then return L["Take the boat to %s"]:format(leg.to.title or "") .. enemy end
+    if leg.kind == "zeppelin" then return L["Take the zeppelin to %s"]:format(leg.to.title or "") .. enemy end
     if leg.master then return L["Go to the flight master: %s"]:format(ns.TaxiName(leg.master)) end
     if leg.dock then
         return (leg.dock.kind == "zeppelin" and L["Go to the zeppelin to %s"] or L["Go to the boat to %s"])
-            :format(leg.dock.to.title or "")
+            :format(leg.dock.to.title or "") .. (leg.dock.hostile and ("  |cffff5555" .. L["(enemy docks)"] .. "|r") or "")
     end
     return L["Go to %s"]:format(leg.to.title or L["the next stop"])
 end
