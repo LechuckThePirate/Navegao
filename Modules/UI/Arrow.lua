@@ -59,7 +59,7 @@ function ns.Arrow_Update()
     if not frame then return end
     local target, here = ns.Route_Target(), ns.PlayerPoint()
     local bearing = ns.Bearing(here, target)
-    local facing = GetPlayerFacing and GetPlayerFacing()
+    local facing = ns.PlayerFacing()
     if bearing and facing and not ns.Route_InFlight() then
         frame.arrow:SetRotation(bearing - facing)
         frame.arrow:Show()

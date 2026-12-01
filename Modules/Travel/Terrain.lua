@@ -11,6 +11,7 @@ local TILE = 1600 / 3
 local CHUNK = TILE / 16
 local ORIGIN = 32 * TILE
 local OFFROAD = 1.3     -- off the roads, a yard counts this much (with "Follow roads")
+local ROUGH = 3         -- over rough ground (a thin cliff band, a steep hillside: ns.ROUGH), a yard counts this much
 local FREE_RADIUS = 2   -- cells round each end that are always crossable
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local B64V = {}
@@ -47,6 +48,10 @@ function ns.IsSteepCell(c, gx, gy)
     return bit(ns.STEEP and ns.STEEP[c], gx, gy)
 end
 
+function ns.IsRoughCell(c, gx, gy)
+    return bit(ns.ROUGH and ns.ROUGH[c], gx, gy)
+end
+
 function ns.IsRoadCell(c, gx, gy)
     return bit(ns.ROAD_GRID and ns.ROAD_GRID[c], gx, gy)
 end
@@ -76,8 +81,10 @@ local function chunkCost(c, gx, gy, free)
         local x, y = ns.CellCenter(gx, gy)
         if not ns.IsLand(c, x, y) then return nil end
     end
-    if followRoads() and not ns.IsRoadCell(c, gx, gy) then return OFFROAD end
-    return 1
+    local unit = 1
+    if followRoads() and not ns.IsRoadCell(c, gx, gy) then unit = OFFROAD end
+    if not free and avoidMountains() and ns.IsRoughCell(c, gx, gy) then unit = unit * ROUGH end
+    return unit
 end
 
 local coarseCache, coarseKey = {}, nil
@@ -91,7 +98,8 @@ local function coarseCost(c, cx, cy)
         for dy = 0, COARSE - 1 do
             for dx = 0, COARSE - 1 do
                 local gx, gy = cx * COARSE + dx, cy * COARSE + dy
-                if not chunkCost(c, gx, gy, false) then blocked = blocked + 1 end
+                local unit = chunkCost(c, gx, gy, false)
+                if not unit then blocked = blocked + 1 elseif unit >= ROUGH then blocked = blocked + 0.5 end
                 road = road or ns.IsRoadCell(c, gx, gy)
             end
         end
@@ -183,6 +191,11 @@ function ns.TerrainFlood(p, reach, coarse, corridor)
                 if not done[nk] and (not corridor or corridor[nk]) then
                     local near = math.abs(nx - sx) <= free and math.abs(ny - sy) <= free
                     local unit = cellCost(c, nx, ny, near, scale)
+                    -- no cutting a corner between two cells that can't be crossed (a thin diagonal cliff)
+                    if unit and st[1] ~= 0 and st[2] ~= 0 and not near
+                        and not (cellCost(c, nx, gy, false, scale) or cellCost(c, gx, ny, false, scale)) then
+                        unit = nil
+                    end
                     if unit then
                         local nd = d + st[3] * size * unit
                         if nd <= reach and (not cost[nk] or nd < cost[nk]) then

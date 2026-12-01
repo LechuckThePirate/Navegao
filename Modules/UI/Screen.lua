@@ -568,7 +568,7 @@ end
 function ns.Screen_Update()
     if not (screen and screen:IsShown()) then return end
     local here = ns.PlayerPoint()
-    local facing = GetPlayerFacing and GetPlayerFacing() or 0
+    local facing = ns.PlayerFacing() or 0
     local w, h = size()
     if follow and here then
         if not (smartOn() and smartFrame(here, w)) then

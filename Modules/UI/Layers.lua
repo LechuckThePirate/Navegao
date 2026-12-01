@@ -143,6 +143,7 @@ ns.LAYERS = {
             for i = 1, (GetNumGroupMembers() or 0) do
                 local unit = raid and ("raid" .. i) or ("party" .. i)
                 local x, y, _, instance = UnitPosition(unit)
+                x, y, instance = ns.Plain(x), ns.Plain(y), ns.Plain(instance)
                 if x and instance == c and not UnitIsUnit(unit, "player") then
                     local _, class = UnitClass(unit)
                     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]

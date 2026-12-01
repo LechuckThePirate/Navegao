@@ -216,4 +216,26 @@ describe("Route", function()
             assert.is_false(ns.Route_InFlight())
         end)
     end)
+
+    it("in combat, with the client keeping speed, facing and position secret, nothing breaks", function()
+        local secret = setmetatable({}, { __lt = function() error("attempt to compare a secret value") end,
+            __le = function() error("attempt to compare a secret value") end,
+            __sub = function() error("attempt to do arithmetic on a secret value") end })
+        local saved = { issecretvalue = _G.issecretvalue, GetUnitSpeed = _G.GetUnitSpeed,
+            GetPlayerFacing = _G.GetPlayerFacing, UnitPosition = _G.UnitPosition }
+        _G.issecretvalue = function(v) return v == secret end
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        SlashCmdList.NAVEGAO("")
+        _G.GetUnitSpeed = function() return secret end
+        _G.GetPlayerFacing = function() return secret end
+        _G.UnitPosition = function() return secret, secret, 0, secret end
+        assert.has_no.errors(function()
+            ns.Route_InFlight()
+            Elapse(11)
+            ns.Screen_Update()
+        end)
+        assert.is_nil(ns.PlayerPoint())
+        for k, v in pairs(saved) do _G[k] = v end
+    end)
 end)

@@ -30,11 +30,24 @@ function ns.MapFromPoint(p, mapID)
     return map, x, y
 end
 
--- Where the player is; nil inside instances (the game tells no position there).
+-- A value the addon may use: nil for a "secret" one, the kind the client hands out in combat that no addon may
+-- compare or count with (it errors).
+function ns.Plain(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+-- Where the player is; nil inside instances (the game tells no position there), or while the client keeps it secret.
 function ns.PlayerPoint()
     local x, y, _, instance = UnitPosition("player")
+    x, y, instance = ns.Plain(x), ns.Plain(y), ns.Plain(instance)
     if not (x and y and instance) then return nil end
     return ns.Point(instance, x, y)
+end
+
+-- Which way the player faces (radians), or nil (unknown, or secret in combat).
+function ns.PlayerFacing()
+    return ns.Plain(GetPlayerFacing and GetPlayerFacing() or nil)
 end
 
 -- Whether a world point is on land: the game ships no minimap tile for the open sea. A continent with no tiles in the

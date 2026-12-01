@@ -76,7 +76,7 @@ function ns.Route_InFlight()
         atMaster = leg.from -- by the master: not in the air (yet)
         return false
     end
-    local speed = GetUnitSpeed and GetUnitSpeed("player") or 0
+    local speed = ns.Plain(GetUnitSpeed and GetUnitSpeed("player") or 0) or 0 -- (secret in combat: unknown)
     if speed > FAST then lastFast = GetTime() end
     local toLanding = ns.Distance(here, leg.to)
     if atMaster ~= leg.from or not fromMaster or (toLanding and toLanding < LANDED_YARDS) then return false end
