@@ -53,4 +53,18 @@ describe("Geo", function()
         assert.are.equal("3 min", ns.FormatTime(170))
         assert.are.equal("1 h 05 min", ns.FormatTime(3900))
     end)
+
+    it("names a point after its zone, not its continent: the client tells which zone is at that spot", function()
+        WowMock.maps[1415] = { name = "Eastern Kingdoms", mapType = 2, c = 0, top = 4000, left = 4000, h = 8000, w = 8000 }
+        local asked
+        C_Map.GetMapInfoAtPosition = function(map, x, y)
+            asked = { map, x, y }
+            return { mapID = 100, name = "Testland" }
+        end
+        local p = At(0.25, 0.75)
+        assert.are.equal("Testland (25, 75)", ns.PointTitle(p))
+        assert.are.equal("Testland", ns.ZoneName(p))
+        assert.are.equal(1415, asked[1])
+        C_Map.GetMapInfoAtPosition = nil
+    end)
 end)

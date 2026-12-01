@@ -60,7 +60,7 @@ function ns.Arrow_Update()
     local target, here = ns.Route_Target(), ns.PlayerPoint()
     local bearing = ns.Bearing(here, target)
     local facing = GetPlayerFacing and GetPlayerFacing()
-    if bearing and facing and not UnitOnTaxi("player") then
+    if bearing and facing and not ns.Route_InFlight() then
         frame.arrow:SetRotation(bearing - facing)
         frame.arrow:Show()
     else
@@ -68,7 +68,7 @@ function ns.Arrow_Update()
     end
     frame.dist:SetText(target and ns.FormatDistance(ns.Distance(here, target)) or "")
     local leg = ns.Route_CurrentLeg()
-    frame.text:SetText(UnitOnTaxi("player") and L["Flying..."] or ns.Route_Instruction(leg))
+    frame.text:SetText(ns.Route_InFlight() and L["Flying..."] or ns.Route_Instruction(leg))
 end
 
 local function clearTomTom()
@@ -80,7 +80,7 @@ end
 local function updateTomTom()
     local target = ns.Route_Target()
     if not target then clearTomTom() return end
-    local map, x, y = ns.MapFromPoint(target)
+    local map, x, y = ns.ZoneOf(target)
     if not map then clearTomTom() return end
     local key = ("%d:%.4f:%.4f"):format(map, x, y)
     if key == tomtomKey then return end

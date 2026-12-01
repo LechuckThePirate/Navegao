@@ -6,6 +6,7 @@ codes = true
 
 exclude_files = {
     "Data/*/Taxi.lua", -- generated
+    "Data/*/Minimap.lua", -- generated
     "tools/",
     ".github/",
 }
@@ -19,10 +20,12 @@ globals = {
 
 -- the game's API and frames it uses
 read_globals = {
-    "C_Container", "C_Map", "C_TaxiMap", "C_Timer", "CreateFrame", "CreateVector2D", "Enum",
+    "C_Container", "C_Map", "C_TaxiMap", "C_Timer", "CreateFrame", "CreateVector2D", "Enum", "GetCursorPosition",
     "GetBindLocation", "GetItemCooldown", "GetItemCount", "GetLocale", "GetPlayerFacing", "GetSubZoneText", "GetTime",
     "GetZoneText", "IsAltKeyDown", "TakeTaxiNode", "TomTom", "UIParent", "UnitFactionGroup", "UnitLevel", "UnitOnTaxi",
     "UnitPosition", "WorldMapFrame", "hooksecurefunc", "strtrim", "tinsert",
+    "C_AreaPoiInfo", "C_DeathInfo", "C_Texture", "C_EncounterJournal", "C_QuestLog", "GameTooltip", "GetNumGroupMembers",
+    "GetPOITextureCoords", "IsInRaid", "RAID_CLASS_COLORS", "UnitClass", "UnitIsUnit", "UnitName",
 }
 
 -- tests (busted): they define and change the simulated game's globals on purpose

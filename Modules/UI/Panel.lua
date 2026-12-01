@@ -1,15 +1,17 @@
 local _, ns = ...
 local L = ns.L
 
--- The route window (/navegao): what to do now and how long is left, the legs, and the stops in order, each with
--- buttons to move it up or down or take it out.
+-- The route section, under the map in Navegao's window (Screen.lua): what to do now and how far, the time left, the
+-- legs, and the stops in order, each with buttons to move it up or down or take it out. Its height follows what it
+-- shows; the map above takes the rest of the window.
 
-local WIDTH, LINE_H, MAX_LEGS = 320, 16, 10
-local panel
+local LINE_H, MAX_LEGS = 16, 8
+local section
 local legLines, stopRows = {}, {}
 
-local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff" }
-local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"] }
+local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff", boat = "33e6cc", zeppelin = "ff8c33" }
+local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"], boat = L["Boat"],
+    zeppelin = L["Zeppelin"] }
 
 local function smallButton(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -19,68 +21,55 @@ local function smallButton(parent, text, onClick)
     return b
 end
 
-local function create()
-    panel = CreateFrame("Frame", "NavegaoPanel", UIParent, "BackdropTemplate")
-    panel:SetWidth(WIDTH)
-    panel:SetFrameStrata("MEDIUM")
-    panel:SetMovable(true)
-    panel:EnableMouse(true)
-    panel:SetClampedToScreen(true)
-    panel:RegisterForDrag("LeftButton")
-    panel:SetScript("OnDragStart", panel.StartMoving)
-    panel:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, relPoint, x, y = self:GetPoint()
-        ns.SetOption("panelPos", { point, relPoint, x, y })
-    end)
-    local pos = ns.Option("panelPos", nil)
-    if pos then panel:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else panel:SetPoint("RIGHT", -60, 60) end
-    panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    panel:SetBackdropColor(0.05, 0.05, 0.07, 0.92)
-    panel:SetBackdropBorderColor(0.37, 0.83, 0.94, 1)
-    tinsert(UISpecialFrames, "NavegaoPanel")
+-- A font string that spans the section from left to right, at `y` from its top.
+local function across(fs, y)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", section, "TOPLEFT", 8, y)
+    fs:SetPoint("RIGHT", section, "RIGHT", -8, 0)
+end
 
-    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    panel.title:SetPoint("TOPLEFT", 12, -10)
-    panel.title:SetText("|cff5fd3f0Navegao!!|r")
-    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 0, 0)
+-- Builds the section inside the window, along its bottom edge.
+function ns.Panel_Attach(parent)
+    section = CreateFrame("Frame", nil, parent)
+    section:SetPoint("BOTTOMLEFT", 4, 4)
+    section:SetPoint("BOTTOMRIGHT", -4, 4)
+    section:SetHeight(120)
+    section.bg = section:CreateTexture(nil, "BACKGROUND")
+    section.bg:SetAllPoints()
+    section.bg:SetColorTexture(0.04, 0.22, 0.28, 0.55)
 
-    panel.now = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    panel.now:SetPoint("TOPLEFT", 12, -34)
-    panel.now:SetWidth(WIDTH - 24)
-    panel.now:SetJustifyH("LEFT")
-    panel.now:SetWordWrap(true)
-    panel.eta = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    panel.eta:SetJustifyH("LEFT")
-    panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    panel.hint:SetWidth(WIDTH - 24)
-    panel.hint:SetJustifyH("LEFT")
-    panel.hint:SetWordWrap(true)
+    section.dist = section:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    section.dist:SetPoint("TOPRIGHT", -8, -8)
+    section.now = section:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    section.now:SetJustifyH("LEFT")
+    section.now:SetWordWrap(true)
+    section.eta = section:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    section.eta:SetJustifyH("LEFT")
+    section.hint = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    section.hint:SetJustifyH("LEFT")
+    section.hint:SetWordWrap(true)
 
-    panel.clear = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    panel.clear:SetSize(110, 22)
-    panel.clear:SetText(L["Clear route"])
-    panel.clear:SetScript("OnClick", function() ns.Route_Clear() end)
-    panel.here = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    panel.here:SetSize(150, 22)
-    panel.here:SetText(L["Add where I stand"])
-    panel.here:SetScript("OnClick", function()
+    section.clear = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
+    section.clear:SetSize(110, 22)
+    section.clear:SetText(L["Clear route"])
+    section.clear:SetScript("OnClick", function() ns.Route_Clear() end)
+    section.here = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
+    section.here:SetSize(150, 22)
+    section.here:SetText(L["Add where I stand"])
+    section.here:SetScript("OnClick", function()
         local p = ns.PlayerPoint()
         if p then
             p.title = GetSubZoneText and GetSubZoneText() ~= "" and GetSubZoneText() or GetZoneText and GetZoneText() or nil
             ns.Route_Add(p)
         end
     end)
-    panel:Hide()
+    return section
 end
 
 local function legLine(i)
     local line = legLines[i]
     if not line then
-        line = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        line:SetWidth(WIDTH - 24)
+        line = section:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         line:SetJustifyH("LEFT")
         line:SetWordWrap(false)
         legLines[i] = line
@@ -91,8 +80,8 @@ end
 local function stopRow(i)
     local row = stopRows[i]
     if row then return row end
-    row = CreateFrame("Frame", nil, panel)
-    row:SetSize(WIDTH - 24, 20)
+    row = CreateFrame("Frame", nil, section)
+    row:SetHeight(20)
     row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.text:SetPoint("LEFT", 0, 0)
     row.text:SetPoint("RIGHT", -76, 0)
@@ -108,45 +97,44 @@ local function stopRow(i)
     return row
 end
 
--- Draws the window from the route (on every change, and while shown so the times stay current).
+-- Draws the section from the route (called with the map's every redraw).
 function ns.Panel_Refresh()
-    if not (panel and panel:IsShown()) then return end
+    if not (section and section:IsVisible()) then return end
     local route, stops = ns.Route(), ns.Route_Stops()
-    local y = -34
-    if UnitOnTaxi("player") then
-        panel.now:SetText(L["Flying..."])
+    local target = ns.Route_Target()
+    section.dist:SetText(target and ns.FormatDistance(ns.Distance(ns.PlayerPoint(), target)) or "")
+    local y = -8
+    section.now:ClearAllPoints()
+    section.now:SetPoint("TOPLEFT", 8, y)
+    section.now:SetPoint("RIGHT", section.dist, "LEFT", -8, 0)
+    if ns.Route_InFlight() then
+        section.now:SetText(L["Flying..."])
     elseif #stops == 0 then
-        panel.now:SetText(L["No route. Alt-click the world map to add a stop."])
+        section.now:SetText(L["No route. Alt-click the map to add a stop."])
     else
-        panel.now:SetText(ns.Route_Instruction())
+        section.now:SetText(ns.Route_Instruction())
     end
-    y = y - panel.now:GetStringHeight() - 6
+    y = y - math.max(section.now:GetStringHeight(), 18) - 4
     local left = ns.Route_SecondsLeft()
-    panel.eta:ClearAllPoints()
-    panel.eta:SetPoint("TOPLEFT", 12, y)
-    panel.eta:SetText(left and #stops > 0 and L["About %s to go"]:format(ns.FormatTime(left)) or "")
-    y = y - 18
+    across(section.eta, y)
+    section.eta:SetText(left and #stops > 0 and L["About %s to go"]:format(ns.FormatTime(left)) or "")
+    if section.eta:GetText() ~= "" then y = y - 16 end
 
     local legs = route and route.legs or {}
     for i = 1, MAX_LEGS do
         local line, leg = legLine(i), legs[i]
         if leg then
-            local text = ns.Route_Instruction(leg)
-            line:SetText(("|cff%s%s|r  %s  |cff999999%s|r"):format(KIND_COLOR[leg.kind], KIND_NAME[leg.kind], text,
-                ns.FormatTime(leg.seconds)))
-            line:ClearAllPoints()
-            line:SetPoint("TOPLEFT", 12, y)
+            line:SetText(("|cff%s%s|r  %s  |cff999999%s|r"):format(KIND_COLOR[leg.kind], KIND_NAME[leg.kind],
+                ns.Route_Instruction(leg), ns.FormatTime(leg.seconds)))
+            across(line, y)
             line:Show()
             y = y - LINE_H
         else
             line:Hide()
         end
     end
-    if #legs > MAX_LEGS then
-        local line = legLine(MAX_LEGS)
-        line:SetText(L["... and %d more"]:format(#legs - MAX_LEGS + 1))
-    end
-    y = y - 6
+    if #legs > MAX_LEGS then legLine(MAX_LEGS):SetText(L["... and %d more"]:format(#legs - MAX_LEGS + 1)) end
+    if #legs > 0 then y = y - 4 end
 
     for i = 1, math.max(#stops, #stopRows) do
         local stop = stops[i]
@@ -157,7 +145,8 @@ function ns.Panel_Refresh()
             row.up:SetEnabled(i > 1)
             row.down:SetEnabled(i < #stops)
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", 12, y)
+            row:SetPoint("TOPLEFT", section, "TOPLEFT", 8, y)
+            row:SetPoint("RIGHT", section, "RIGHT", -8, 0)
             row:Show()
             y = y - 22
         else
@@ -168,43 +157,30 @@ function ns.Panel_Refresh()
     local hint
     local here = ns.PlayerPoint()
     if route and route.failed then
-        hint = L["No way there yet: another continent is only reached with the hearthstone for now (boats and zeppelins come soon)."]
+        hint = L["No way there: no flight, boat or zeppelin you can take reaches the next stop."]
     elseif here and not ns.TaxiSeen(here.c) then
         hint = L["Talk to a flight master once so Navegao learns which flights you know."]
     end
-    panel.hint:ClearAllPoints()
-    panel.hint:SetPoint("TOPLEFT", 12, y - 2)
-    panel.hint:SetText(hint or "")
-    if hint then y = y - panel.hint:GetStringHeight() - 8 end
+    across(section.hint, y - 2)
+    section.hint:SetText(hint or "")
+    if hint then y = y - section.hint:GetStringHeight() - 8 end
 
-    panel.clear:ClearAllPoints()
-    panel.clear:SetPoint("TOPLEFT", 12, y - 4)
-    panel.here:ClearAllPoints()
-    panel.here:SetPoint("LEFT", panel.clear, "RIGHT", 6, 0)
-    panel:SetHeight(-y + 36)
+    section.clear:ClearAllPoints()
+    section.clear:SetPoint("TOPLEFT", 8, y - 4)
+    section.here:ClearAllPoints()
+    section.here:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
+    section:SetHeight(-y + 34)
 end
 
+-- The window (map and route) is Navegao's one window: these open it.
 function ns.Panel_Toggle()
-    if not panel then create() end
-    panel:SetShown(not panel:IsShown())
-    ns.Panel_Refresh()
+    ns.Screen_Toggle()
 end
 
 function ns.Panel_Show()
-    if not panel then create() end
-    panel:Show()
-    ns.Panel_Refresh()
+    ns.Screen_Show()
 end
 
 function ns.Panel_Frame()
-    return panel
+    return section
 end
-
-local since = 0
-local updater = CreateFrame("Frame")
-updater:SetScript("OnUpdate", function(_, dt)
-    since = since + dt
-    if since < 1 then return end
-    since = 0
-    ns.Panel_Refresh()
-end)

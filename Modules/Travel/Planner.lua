@@ -3,18 +3,39 @@ local _, ns = ...
 -- The fastest way from one point to another, as a list of legs:
 --   { kind = "walk", to = point }                        on foot or mounted, straight to the point
 --   { kind = "fly", from = nodeID, toNode = nodeID, to = point, hops }   a flight, from the master the walk before ended at
+--   { kind = "boat" | "zeppelin", to = point, transport }  a boat or zeppelin, from the dock the walk before ended at
 --   { kind = "hearth", to = point }                       the hearthstone
 -- each with its `seconds`. A graph of the start, the goal, the flight masters the character knows and its home;
--- walking joins any two on the same continent (straight lines: roads and mountains come later), flights join known
--- masters, and the hearthstone goes home from the start. Dijkstra over it (a few dozen nodes).
+-- walking joins any two on the same continent when the straight line between them doesn't cross the open sea
+-- (roads and mountains come later), flights join known
+-- masters, boats and zeppelins join their docks, and the hearthstone goes home from the start. Dijkstra over it (a few dozen nodes).
 
 ns.ARRIVE_YARDS = 15 -- closer than this to a leg's end, it is done
+
+-- A boat or zeppelin leg.
+function ns.IsRide(leg)
+    return leg ~= nil and (leg.kind == "boat" or leg.kind == "zeppelin")
+end
 
 -- Yards a second: running, or mounted from the level a mount can be ridden. The option "speed" sets it.
 function ns.TravelSpeed()
     local forced = ns.Option("speed", nil)
     if forced then return forced end
     return (UnitLevel("player") or 1) >= 40 and 11.2 or 7
+end
+
+-- Whether a walk between two points stays on land, kept for the places that don't move (masters, docks, home): the
+-- start and the goal are looked at each time.
+local walkCache = {}
+local function walkable(a, b, fixed)
+    if not fixed then return ns.WalkableLine(a, b) end
+    local key = ("%d:%d:%d>%d:%d"):format(a.c, math.floor(a.x), math.floor(a.y), math.floor(b.x), math.floor(b.y))
+    local known = walkCache[key]
+    if known == nil then
+        known = ns.WalkableLine(a, b)
+        walkCache[key] = known
+    end
+    return known
 end
 
 -- opts: hearth = false to leave the hearthstone out (it was used earlier in the route).
@@ -29,6 +50,11 @@ function ns.Plan(from, to, opts)
     for _, n in ipairs(ns.TaxiKnownNodes()) do
         points[#points + 1] = ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
         masters[#points] = n
+    end
+    local docks = {} -- index in points -> transport dock
+    for _, d in ipairs(ns.TransportDocks()) do
+        points[#points + 1] = ns.Point(d.c, d.x, d.y, ns.ZoneName(ns.Point(d.c, d.x, d.y)))
+        docks[#points] = d
     end
     local home
     if opts.hearth ~= false and ns.HearthReady() then
@@ -46,7 +72,7 @@ function ns.Plan(from, to, opts)
         for v = 2, #points do
             if v ~= u then
                 local d = ns.Distance(pu, points[v])
-                if d then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
+                if d and walkable(pu, points[v], u > 2 and v > 2) then list[#list + 1] = { v, d / speed, { kind = "walk" } } end
             end
         end
         local mu = masters[u]
@@ -56,6 +82,16 @@ function ns.Plan(from, to, opts)
                 if trip then
                     list[#list + 1] = { v, ns.BOARD_TIME + trip.seconds,
                         { kind = "fly", from = mu.id, toNode = mv.id, hops = trip.hops } }
+                end
+            end
+        end
+        local du = docks[u]
+        if du then
+            for v, dv in pairs(docks) do
+                local seconds = ns.TransportTrip(du, dv)
+                if seconds then
+                    list[#list + 1] = { v, seconds, { kind = du.transport.kind, transport = du.transport.id,
+                        hostile = ns.TransportHostile(du.transport) or nil } }
                 end
             end
         end
@@ -88,10 +124,12 @@ function ns.Plan(from, to, opts)
         table.insert(legs, 1, leg)
         at = p[1]
     end
-    -- a walk that ends at a flight master says so
+    -- a walk that ends at a flight master or a dock says so; a ride says where it leaves from
     for i, leg in ipairs(legs) do
         local nextLeg = legs[i + 1]
         if leg.kind == "walk" and nextLeg and nextLeg.kind == "fly" then leg.master = nextLeg.from end
+        if leg.kind == "walk" and nextLeg and ns.IsRide(nextLeg) then leg.dock = nextLeg end
+        if ns.IsRide(leg) then leg.from = i > 1 and legs[i - 1].to or from end
     end
     return legs, best[2]
 end

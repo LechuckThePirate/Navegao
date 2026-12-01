@@ -77,6 +77,15 @@ function TestTaxi(ns)
         { 1, 3, 100, 1600, 0 }, { 3, 1, 100, 1600, 0 }, { 3, 2, 100, 1600, 0 }, { 2, 3, 100, 1600, 0 },
         { 4, 3, 100, 1600, 0 },
     }
+    ns.TRANSPORTS = {} -- none, unless a test adds one (TestBoat)
+    ns.MINIMAP_TILES = {} -- no land data: land everywhere, unless a test says where
+end
+
+-- A boat between Testland's east coast (0.95, 0.5) and Farland's west coast (0.05, 0.5), 3000 yards each way,
+-- stopping 60 s at each end: a loop of 6000 / 30 + 120 = 320 s.
+function TestBoat(ns, kind)
+    local a, b = At(0.95, 0.5), At(0.05, 0.5, 1)
+    ns.TRANSPORTS = { { 999, kind or "boat", true, true, { { 0, a.x, a.y, 3000, 60 }, { 1, b.x, b.y, 3000, 60 } } } }
 end
 
 -- The addon loaded, started and standing at (mx, my) of Testland, with the test flight masters.

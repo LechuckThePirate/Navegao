@@ -6,12 +6,20 @@ hearthstone included, through as many stops as you like, in the order you choose
 - **Routes with flights.** Navegao knows every flight master and every leg between them (from the client's own flight
   tables) and learns which ones your character has each time you open a flight master's map. It times each flight you
   take, so its estimates get better as you play.
+- **Boats and zeppelins.** Every boat and zeppelin of the client, between the old ports and the new ones, from its own
+  tables: the route takes them to cross to the other continent or along a coast, waiting at the dock included.
 - **Hearthstone.** When it is off cooldown and your home is on the way, the route uses it.
-- **Several stops.** Add stops by Alt-clicking the world map, with `/navegao add <x> <y> [name]`, with the window's
-  "Add where I stand", or from another addon. Move them up or down or take them out in the route window.
+- **Several stops.** Add stops by Alt-clicking Navegao's map or the world map, with `/navegao add <x> <y> [name]`, with
+  "Add where I stand", or from another addon. Move them up or down or take them out under the map.
 - **An arrow that follows the route**, not a straight line to the end: to the flight master, then from the landing on.
   With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, TomTom's arrow is given each leg instead.
 - **The route on the world map**: on foot in gold, flights in blue through every stop, the hearthstone in violet.
+- **One window** (`/navegao`): the sat-nav's own map on top, the route under it (what to do now, the time left, the
+  legs, the stops to reorder). The map is the whole world, both continents side by side, drawn from the game's minimap
+  tiles, near or far. It follows you, north up or turning with you; drag it
+  to look around, zoom as far in or out as you like, Alt-click to add a stop.
+- **What the game's map shows, on yours**: quests in your log, flight masters (known and not), points of interest,
+  dungeon entrances, your group, the map pin, your corpse; pick them in the "Show" drop-down.
 
 Works on its own, and inside [Completao!!](https://github.com/LechuckThePirate/Completao).
 
@@ -19,7 +27,7 @@ Works on its own, and inside [Completao!!](https://github.com/LechuckThePirate/C
 
 | Command | |
 |---|---|
-| `/navegao` (`/ngo`) | show or hide the route window |
+| `/navegao` (`/ngo`) | show or hide the window (map and route) |
 | `/navegao add <x> <y> [name]` | add a stop on the map you are on |
 | `/navegao clear` | clear the route |
 | `/navegao arrow own\|tomtom` | which arrow to use |
@@ -33,14 +41,14 @@ if NavegaoAPI then
     NavegaoAPI.Clear()
     NavegaoAPI.GetStops()                          -- { { title = ... }, ... }
     NavegaoAPI.IsNavigating()
-    NavegaoAPI.ShowPanel()
+    NavegaoAPI.ShowPanel()                         -- opens the window (ShowScreen does the same)
 end
 ```
 
 ## Still to come
 
-Boats, zeppelins and the tram (another continent is reached only with the hearthstone for now), roads and mountain
-passes (walking is a straight line today), and a map of its own to pan and zoom, classic or built from the minimap.
+The Deeprun Tram, roads and mountain passes (walking is a straight line today), timing the boats as the flights are
+timed, and a classic (world map) view for the map.
 
 ## License
 

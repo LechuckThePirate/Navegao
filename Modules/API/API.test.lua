@@ -31,5 +31,8 @@ describe("NavegaoAPI", function()
         assert.is_false(NavegaoAPI.IsNavigating())
         NavegaoAPI.ShowPanel()
         assert.is_true(ns.Panel_Frame():IsShown())
+        NavegaoAPI.ShowScreen()
+        assert.is_true(ns.Screen_Frame():IsShown())
+        assert.is_true(ns.Panel_Frame():IsVisible()) -- one window: the map and the route under it
     end)
 end)

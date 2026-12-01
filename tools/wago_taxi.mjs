@@ -79,9 +79,11 @@ for (const r of pointsCsv) {
 
 const paths = [];
 const seen = new Set();
+const flightPaths = new Set(); // the paths between two flight masters (the rest are boats, zeppelins, scripted rides)
 for (const r of pathsCsv) {
     const from = num(r.FromTaxiNode), to = num(r.ToTaxiNode);
     if (!nodes.has(from) || !nodes.has(to) || from === to) continue;
+    flightPaths.add(num(r.ID));
     const key = `${from}-${to}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -124,6 +126,46 @@ for (const p of paths) out.push(`    { ${p.from}, ${p.to}, ${p.cost}, ${p.len}, 
 out.push("}");
 out.push("");
 
+// Boats and zeppelins: in this client they ride paths of the same table, ones between no two flight masters (the old
+// ones name dummy taxi nodes of their own), stopping (Delay) at each dock. Every such path with two docks or more is one. Which are zeppelins and whose docks they are is not in
+// the tables: TRANSPORT_KINDS says it for the known ones (Horde zeppelins, the Alliance's boats); any other is a boat
+// anyone may take.
+const TRANSPORT_KINDS = {
+    285: ["zeppelin", "horde"], 301: ["zeppelin", "horde"], 302: ["zeppelin", "horde"],
+    292: ["boat", "alliance"], 293: ["boat", "alliance"], 295: ["boat", "alliance"], 303: ["boat", "alliance"],
+    11167: ["boat", "alliance"], 11616: ["boat", "alliance"],
+};
+const transports = [];
+for (const [id, raw] of splines) {
+    if (flightPaths.has(id)) continue;
+    const pts = [...raw].sort((a, b) => a.i - b.i);
+    const docks = [];
+    pts.forEach((p, k) => { if (p.delay > 0) docks.push(k); });
+    if (docks.length < 2) continue;
+    // yards from each dock to the next one along the path, round the loop (the jumps between continents count 0)
+    const between = docks.map((from, d) => {
+        const to = docks[(d + 1) % docks.length];
+        let len = 0;
+        for (let k = from; k !== to; k = (k + 1) % pts.length) {
+            const a = pts[k], b = pts[(k + 1) % pts.length];
+            if (a.c === b.c) len += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+        }
+        return round1(len);
+    });
+    const [kind, side] = TRANSPORT_KINDS[id] || ["boat", "both"];
+    transports.push({ id, kind, side, docks: docks.map((k, d) => ({ ...pts[k], next: between[d] })) });
+}
+transports.sort((a, b) => a.id - b.id);
+out.push("-- boats and zeppelins: { path, kind, Horde can use it, Alliance can use it, docks = { { continent, world x, world y,");
+out.push("-- yards to the next dock, seconds stopped there }, ... } } (the docks in the order the transport calls at them)");
+out.push("ns.TRANSPORTS = {");
+for (const t of transports) {
+    const docks = t.docks.map((d) => `{ ${d.c}, ${round1(d.x)}, ${round1(d.y)}, ${d.next}, ${d.delay} }`).join(", ");
+    out.push(`    { ${t.id}, "${t.kind}", ${t.side !== "alliance"}, ${t.side !== "horde"}, { ${docks} } },`);
+}
+out.push("}");
+out.push("");
+
 mkdirSync(`Data/${FOLDER}`, { recursive: true });
 writeFileSync(`Data/${FOLDER}/Taxi.lua`, out.join("\n"));
-console.log(`Data/${FOLDER}/Taxi.lua: ${kept.length} flight masters, ${paths.length} legs (build ${BUILD})`);
+console.log(`Data/${FOLDER}/Taxi.lua: ${kept.length} flight masters, ${paths.length} legs, ${transports.length} boats and zeppelins (build ${BUILD})`);

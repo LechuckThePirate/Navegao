@@ -12,7 +12,10 @@ ns.Route_OnChanged(function(route)
     ns.Arrow_Refresh(route)
     ns.Panel_Refresh()
     ns.Map_Refresh()
+    ns.Screen_Update()
 end)
+
+ns.Route_OnStopAdded(function(point) ns.Screen_Reveal(point) end)
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
@@ -30,6 +33,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         ns.Hearth_EnteredWorld()
         ns.Map_Hook()
         ns.Route_Replan()
+        ns.Screen_Restore()
     elseif event == "TAXIMAP_OPENED" then
         ns.Taxi_MapOpened()
     elseif event == "CHAT_MSG_SYSTEM" then
@@ -41,7 +45,7 @@ end)
 
 local function help()
     print2(L["Commands:"])
-    print("  /navegao  -  " .. L["show or hide the route window"])
+    print("  /navegao  -  " .. L["show or hide the window (map and route)"])
     print("  /navegao add <x> <y> [name]  -  " .. L["add a stop on the map you are on"])
     print("  /navegao clear  -  " .. L["clear the route"])
     print("  /navegao arrow own|tomtom  -  " .. L["which arrow to use"])
@@ -56,6 +60,8 @@ SlashCmdList.NAVEGAO = function(msg)
     cmd = (cmd or ""):lower()
     if cmd == "" then
         ns.Panel_Toggle()
+    elseif cmd == "screen" then
+        ns.Screen_Toggle()
     elseif cmd == "clear" then
         ns.Route_Clear()
         print2(L["Route cleared."])

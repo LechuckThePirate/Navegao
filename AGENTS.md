@@ -19,12 +19,23 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Modules/Core/` settings (`NavegaoDB` account: measured flight times; `NavegaoCharDB` character: known flight
   masters, hearthstone home, stops, options) and `Geo.lua` (points in world coordinates: `{ c, x = north, y = west }`).
 - `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, trips timed via `TakeTaxiNode`),
-  `Hearth.lua`, `Planner.lua` (Dijkstra over start, goal, known masters and home).
+  `Transport.lua` (boats and zeppelins: docks, trips = half the loop's wait + the ride), `Hearth.lua`, `Planner.lua`
+  (Dijkstra over start, goal, known masters, docks and home).
 - `Modules/Nav/Route.lua` the stops and the legs, replanned from the player's position on every change.
 - `Modules/UI/` `Arrow.lua` (own arrow / TomTom bridge), `Panel.lua` (route window), `MapOverlay.lua` (world map lines,
   Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
+- `Modules/UI/Screen.lua` Navegao's one window: the map on top, `Panel.lua`'s route section under it. Both continents
+  share one plane, the "atlas" (`ATLAS` offsets: Kalimdor 24000 yards west of the Eastern Kingdoms; `ns.ToAtlas`,
+  `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
+  and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
+- `Modules/UI/Layers.lua` what the game's world map shows (quests, flight masters, POIs, dungeon entrances, group, map
+  pin, corpse), each a layer with an `available()` check; the "Show" drop-down. Pins are cached 3 s per continent.
+- `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
+  1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
 - `Data/Forever/Taxi.lua` is **generated** by `node tools/wago_taxi.mjs [--build X]` from the client's TaxiNodes,
-  TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`). Never hand-edit.
+  TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`), boats and zeppelins included (the paths between no
+  two flight masters that stop at two docks or more; `TRANSPORT_KINDS` names the zeppelins and the Alliance's boats).
+  Never hand-edit.
 
 ## Commands (repo root)
 
