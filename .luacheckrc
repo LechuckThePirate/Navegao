@@ -24,6 +24,8 @@ read_globals = {
     "GetBindLocation", "GetItemCooldown", "GetItemCount", "GetLocale", "GetPlayerFacing", "GetSubZoneText", "GetTime",
     "GetZoneText", "IsAltKeyDown", "TakeTaxiNode", "TomTom", "UIParent", "UnitFactionGroup", "UnitLevel", "UnitOnTaxi",
     "UnitPosition", "WorldMapFrame", "hooksecurefunc", "strtrim", "tinsert",
+    "C_AreaPoiInfo", "C_DeathInfo", "C_EncounterJournal", "C_QuestLog", "GameTooltip", "GetNumGroupMembers",
+    "GetPOITextureCoords", "IsInRaid", "RAID_CLASS_COLORS", "UnitClass", "UnitIsUnit", "UnitName",
 }
 
 -- tests (busted): they define and change the simulated game's globals on purpose

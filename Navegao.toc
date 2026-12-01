@@ -23,6 +23,7 @@ Modules\Nav\Route.lua
 Modules\UI\Arrow.lua
 Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
+Modules\UI\Layers.lua
 Modules\UI\Screen.lua
 Modules\API\API.lua
 Navegao.lua

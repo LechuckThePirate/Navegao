@@ -1,23 +1,32 @@
 local _, ns = ...
 local L = ns.L
 
--- The screen: a sat-nav's own map. The continent drawn from its minimap tiles (Data/<Flavor>/Minimap.lua: the
--- client loads them by id only), the route on it, the stops, the known flight masters and the player's arrow; a
--- banner with what to do now and how far, and a bar with the time left and the controls. It follows the player
--- (north up, or turning with them: "heading up") until dragged, then it is free to explore until "Center" is pressed.
--- Mouse wheel zooms, Alt-click adds a stop where clicked.
+-- Navegao's window: a sat-nav's map on top and the route under it (Panel.lua). The map is the world drawn from the
+-- game's minimap tiles (Data/<Flavor>/Minimap.lua: the client loads them by id only) and, zoomed far out, from each
+-- continent's classic map; on it the route, the stops, the player's arrow and what the game's world map shows
+-- (Layers.lua, each kind turned on or off in the "Show" drop-down). It follows the player (north up, or turning with
+-- them: "heading up") until dragged, then it is free to explore until "Center" is pressed. Mouse wheel zooms with no
+-- limit worth the name (the whole world fits), Alt-click adds a stop.
 --
--- A view is { c = continent, x, y = the world point at the window's center, scale = pixels per yard, angle =
--- radians the world is turned counterclockwise (0: north up; heading up: minus the player's facing) }. Screen
--- coordinates are pixels from the center, right and up.
+-- Both continents are drawn side by side, Kalimdor to the west of the Eastern Kingdoms as on the game's world map:
+-- each continent's own world coordinates are moved by its ATLAS offset into one plane, the "atlas". A view is
+-- { x, y = the atlas point at the map's center, scale = pixels per yard, angle = radians the world is turned
+-- counterclockwise (0: north up; heading up: minus the player's facing) }. Screen coordinates are pixels from the
+-- map's center, right and up.
 
 local TILE = 1600 / 3 -- yards a minimap tile covers (the game's map grid: 64 x 64 tiles of 533.33 yards)
 ns.TILE_YARDS = TILE
-local BANNER_H, BAR_H = 44, 28
-local MIN_SPAN, MAX_SPAN = 150, 9000 -- yards across the window, zoomed in and out the most
+local TITLE_H = 26
+local MIN_SPAN, MAX_SPAN = 150, 120000 -- yards across the map, zoomed in and out the most
 local DEFAULT_SPAN = 1200
+local TILE_MIN_PX = 48 -- below this, a continent is drawn from its classic map (thousands of tiles otherwise)
 local BACKGROUND = { 0.05, 0.08, 0.12 }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 } }
+
+-- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
+-- ends up some 4000 yards west of the Eastern Kingdoms' west coast, their middles level.
+local ATLAS = { [0] = { x = 0, y = 0 }, [1] = { x = -1000, y = 24000 } }
+local CONTINENTS = { 0, 1 }
 
 ------------------------------------------------------------------------------------------------- geometry
 
@@ -29,6 +38,29 @@ end
 -- A tile's north-west corner, in world coordinates.
 function ns.TileCorner(tx, ty)
     return (32 - ty) * TILE, (32 - tx) * TILE
+end
+
+-- A point (of its continent) in the atlas, and back.
+function ns.ToAtlas(p)
+    local o = ATLAS[p.c]
+    if not o then return nil end
+    return p.x + o.x, p.y + o.y
+end
+
+-- The continent an atlas point belongs to: the one with a tile there, or else the one whose middle is nearest.
+function ns.FromAtlas(ax, ay)
+    local best, bestD
+    for _, c in ipairs(CONTINENTS) do
+        local o = ATLAS[c]
+        local x, y = ax - o.x, ay - o.y
+        local tx, ty = ns.TileOf(x, y)
+        local tiles = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c]
+        if tiles and tiles[tx * 100 + ty] then return ns.Point(c, x, y) end
+        local d = x * x + y * y
+        if not bestD or d < bestD then best, bestD = c, d end
+    end
+    local o = ATLAS[best]
+    return ns.Point(best, ax - o.x, ay - o.y)
 end
 
 function ns.ViewToScreen(view, x, y)
@@ -58,8 +90,8 @@ end
 local screen       -- the window
 local view         -- the view shown
 local follow = true
-local tiles, spare = {}, {}   -- [key] = texture in use; textures to reuse
-local lines, marks, masters = {}, {}, {}
+local textures, spare = {}, {} -- [key] = texture in use this frame; textures to reuse
+local lines, marks, pins = {}, {}, {}
 local dragging
 
 local function size()
@@ -70,58 +102,115 @@ local function headingUp()
     return ns.Option("headingUp", false)
 end
 
-local function scaleBounds()
-    local w = size()
-    return w / MAX_SPAN, w / MIN_SPAN
-end
-
 local function setScale(scale)
-    local lo, hi = scaleBounds()
-    view.scale = math.max(lo, math.min(hi, scale))
-    ns.SetOption("screenSpan", screen.map:GetWidth() / view.scale)
+    local w = size()
+    view.scale = math.max(w / MAX_SPAN, math.min(w / MIN_SPAN, scale))
+    ns.SetOption("screenSpan", w / view.scale)
 end
 
-local function tileTexture(key)
-    local t = tiles[key]
+local function texture(key, wanted)
+    wanted[key] = true
+    local t = textures[key]
     if t then return t end
     t = table.remove(spare) or screen.map:CreateTexture(nil, "BACKGROUND", nil, 1)
-    tiles[key] = t
+    textures[key] = t
     return t
 end
 
-local function drawTiles(w, h)
-    local list = ns.MINIMAP_TILES and ns.MINIMAP_TILES[view.c] or {}
-    local x1, x2, y1, y2 = ns.TilesInView(view, w, h)
-    local wanted = {}
-    local px = TILE * view.scale + 1 -- a pixel more, so no seam shows between tiles
+-- Puts a texture whose center is at atlas (ax, ay), `w` x `h` yards, turned with the view.
+local function place(t, ax, ay, w, h)
+    local sx, sy = ns.ViewToScreen(view, ax, ay)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
+    t:SetSize(w * view.scale + 1, h * view.scale + 1) -- a pixel more, so no seam shows between neighbours
+    t:SetRotation(view.angle)
+    t:Show()
+end
+
+local function drawTiles(c, w, h, wanted)
+    local list = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c] or {}
+    local o = ATLAS[c]
+    local local_ = { x = view.x - o.x, y = view.y - o.y, scale = view.scale, angle = view.angle }
+    local x1, x2, y1, y2 = ns.TilesInView(local_, w, h)
     for tx = x1, x2 do
         for ty = y1, y2 do
-            local key = tx * 100 + ty
-            local id = list[key]
+            local id = list[tx * 100 + ty]
             if id then
-                wanted[key] = true
-                local t = tileTexture(key)
+                local t = texture(("t%d:%d"):format(c, tx * 100 + ty), wanted)
                 if t.fileID ~= id then
                     t:SetTexture(id)
+                    t:SetTexCoord(0, 1, 0, 1)
                     t.fileID = id
                 end
                 local cx, cy = ns.TileCorner(tx, ty)
-                local sx, sy = ns.ViewToScreen(view, cx - TILE / 2, cy - TILE / 2)
-                t:ClearAllPoints()
-                t:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
-                t:SetSize(px, px)
-                t:SetRotation(view.angle)
-                t:Show()
+                place(t, cx - TILE / 2 + o.x, cy - TILE / 2 + o.y, TILE, TILE)
             end
         end
     end
-    for key, t in pairs(tiles) do
+end
+
+-- A continent's classic map, for far views: its art tiles, laid over the world rectangle the map covers.
+local artCache = {}
+local function continentArt(c)
+    if artCache[c] ~= nil then return artCache[c] end
+    local map = ns.CONTINENT_MAPS[c]
+    local art = false
+    if map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayerTextures then
+        local ok, layers = pcall(C_Map.GetMapArtLayers, map)
+        local layer = ok and layers and layers[1]
+        local ok2, files = pcall(C_Map.GetMapArtLayerTextures, map, 1)
+        local nw, se = ns.PointFromMap(map, 0, 0), ns.PointFromMap(map, 1, 1)
+        if layer and ok2 and files and #files > 0 and nw and se and nw.c == c then
+            art = { layer = layer, files = files, nw = nw, se = se }
+        end
+    end
+    artCache[c] = art
+    return art
+end
+
+local function drawArt(c, wanted)
+    local art = continentArt(c)
+    if not art then return end
+    local o = ATLAS[c]
+    local layer = art.layer
+    local cols = math.ceil(layer.layerWidth / layer.tileWidth)
+    -- yards per map pixel: the map's world rectangle over its size in pixels
+    local ypxX = (art.nw.x - art.se.x) / layer.layerHeight
+    local ypxY = (art.nw.y - art.se.y) / layer.layerWidth
+    for i, file in ipairs(art.files) do
+        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+        local t = texture(("a%d:%d"):format(c, i), wanted)
+        if t.fileID ~= file then
+            t:SetTexture(file)
+            t:SetTexCoord(0, 1, 0, 1)
+            t.fileID = file
+        end
+        local w, h = layer.tileWidth * ypxY, layer.tileHeight * ypxX
+        local cx = art.nw.x - (row + 0.5) * layer.tileHeight * ypxX
+        local cy = art.nw.y - (col + 0.5) * layer.tileWidth * ypxY
+        place(t, cx + o.x, cy + o.y, w, h)
+    end
+end
+
+local function drawWorld(w, h)
+    local wanted = {}
+    local far = TILE * view.scale < TILE_MIN_PX
+    for _, c in ipairs(CONTINENTS) do
+        if far then drawArt(c, wanted) else drawTiles(c, w, h, wanted) end
+    end
+    for key, t in pairs(textures) do
         if not wanted[key] then
             t:Hide()
-            tiles[key] = nil
+            textures[key] = nil
             spare[#spare + 1] = t
         end
     end
+end
+
+local function screenOf(p)
+    local ax, ay = ns.ToAtlas(p)
+    if not ax then return nil end
+    return ns.ViewToScreen(view, ax, ay)
 end
 
 local function line(i)
@@ -137,9 +226,10 @@ end
 local function drawRoute()
     local n = 0
     local function segment(a, b, kind)
-        if not (a and b) or a.c ~= view.c or b.c ~= view.c then return end
-        local x1, y1 = ns.ViewToScreen(view, a.x, a.y)
-        local x2, y2 = ns.ViewToScreen(view, b.x, b.y)
+        if not (a and b) then return end
+        local x1, y1 = screenOf(a)
+        local x2, y2 = screenOf(b)
+        if not (x1 and x2) then return end
         n = n + 1
         local l = line(n)
         local color = ROUTE_COLORS[kind]
@@ -169,12 +259,70 @@ local function drawRoute()
 end
 
 local function placeMark(f, p, w, h)
-    if not p or p.c ~= view.c then f:Hide() return end
-    local sx, sy = ns.ViewToScreen(view, p.x, p.y)
-    if math.abs(sx) > w / 2 or math.abs(sy) > h / 2 then f:Hide() return end
+    local sx, sy
+    if p then sx, sy = screenOf(p) end
+    if not sx or math.abs(sx) > w / 2 or math.abs(sy) > h / 2 then f:Hide() return end
     f:ClearAllPoints()
     f:SetPoint("CENTER", screen.map, "CENTER", sx, sy)
     f:Show()
+end
+
+local function showPinTooltip(self)
+    if not self.title then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.title)
+    GameTooltip:Show()
+end
+
+local function pinFrame(i)
+    local f = pins[i]
+    if f then return f end
+    f = CreateFrame("Frame", nil, screen.overlay)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetAllPoints()
+    f:EnableMouse(true)
+    if f.SetPropagateMouseClicks then f:SetPropagateMouseClicks(true) end
+    f:SetScript("OnEnter", showPinTooltip)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    pins[i] = f
+    return f
+end
+
+-- The continents an atlas view touches (their pins are asked for).
+local function continentsInView(w, h)
+    local out = {}
+    local r = math.sqrt(w * w + h * h) / 2 / view.scale
+    for _, c in ipairs(CONTINENTS) do
+        local o = ATLAS[c]
+        -- a continent's tiles span about +-17000 yards around its own origin
+        if math.abs(view.x - o.x) < r + 17000 and math.abs(view.y - o.y) < r + 17000 then out[#out + 1] = c end
+    end
+    return out
+end
+
+local function drawPins(w, h)
+    local n = 0
+    for _, c in ipairs(continentsInView(w, h)) do
+        for _, p in ipairs(ns.Layers_Pins(c)) do
+            n = n + 1
+            local f = pinFrame(n)
+            local icon = p.pin
+            f.title = icon.title
+            f:SetSize(icon.size or 16, icon.size or 16)
+            if icon.atlas and f.icon.SetAtlas then
+                f.icon:SetAtlas(icon.atlas)
+            else
+                f.icon:SetTexture(icon.texture)
+                local cd = icon.coords
+                if cd then f.icon:SetTexCoord(cd[1], cd[2], cd[3], cd[4]) else f.icon:SetTexCoord(0, 1, 0, 1) end
+            end
+            local color = icon.color
+            f.icon:SetVertexColor(color and color[1] or 1, color and color[2] or 1, color and color[3] or 1)
+            f.layer = p.layer
+            placeMark(f, p, w, h)
+        end
+    end
+    for i = n + 1, #pins do pins[i]:Hide() end
 end
 
 local function drawMarks(w, h)
@@ -184,6 +332,7 @@ local function drawMarks(w, h)
         if not m then
             m = CreateFrame("Frame", nil, screen.overlay)
             m:SetSize(18, 18)
+            m:SetFrameLevel(screen.overlay:GetFrameLevel() + 3)
             m.dot = m:CreateTexture(nil, "OVERLAY")
             m.dot:SetAllPoints()
             m.dot:SetTexture("Interface\\Buttons\\WHITE8x8")
@@ -196,62 +345,32 @@ local function drawMarks(w, h)
         if stops[i] then m.num:SetText(i) end
         placeMark(m, stops[i], w, h)
     end
-    local known = ns.TaxiKnownNodes()
-    for i = 1, math.max(#known, #masters) do
-        local m = masters[i]
-        if not m then
-            m = CreateFrame("Frame", nil, screen.overlay)
-            m:SetSize(14, 14)
-            m.icon = m:CreateTexture(nil, "ARTWORK")
-            m.icon:SetAllPoints()
-            m.icon:SetTexture("Interface\\TaxiFrame\\UI-Taxi-Icon-Green")
-            masters[i] = m
-        end
-        local n = known[i]
-        placeMark(m, n and ns.Point(n.c, n.x, n.y), w, h)
-    end
 end
 
--- Draws the view: where it is centered, tiles, route, marks, the player's arrow and the texts.
+-- Draws the map: where it is centered, the world, route, pins, stops and the player's arrow; then the route section.
 function ns.Screen_Update()
     if not (screen and screen:IsShown()) then return end
     local here = ns.PlayerPoint()
     local facing = GetPlayerFacing and GetPlayerFacing() or 0
     if follow and here then
-        view.c, view.x, view.y = here.c, here.x, here.y
-    end
-    if not view.c then
-        screen.banner.text:SetText(L["No position here."])
-        return
+        local ax, ay = ns.ToAtlas(here)
+        if ax then view.x, view.y = ax, ay end
     end
     view.angle = (follow and headingUp()) and -facing or 0
     local w, h = size()
-    drawTiles(w, h)
+    drawWorld(w, h)
     drawRoute()
+    drawPins(w, h)
     drawMarks(w, h)
-    if here and here.c == view.c then
+    if here then
         placeMark(screen.player, here, w, h)
         screen.player.arrow:SetRotation(facing + view.angle)
     else
         screen.player:Hide()
     end
-
-    local leg = ns.Route_CurrentLeg()
-    local target = ns.Route_Target()
-    local text
-    if UnitOnTaxi("player") then
-        text = L["Flying..."]
-    elseif #ns.Route_Stops() == 0 then
-        text = L["No route. Alt-click the map to add a stop."]
-    else
-        text = ns.Route_Instruction(leg)
-    end
-    screen.banner.text:SetText(text)
-    screen.banner.dist:SetText(target and ns.FormatDistance(ns.Distance(here, target)) or "")
-    local left = ns.Route_SecondsLeft()
-    screen.bar.eta:SetText(left and #ns.Route_Stops() > 0 and L["About %s to go"]:format(ns.FormatTime(left)) or "")
-    screen.bar.center:SetShown(not follow)
-    screen.bar.heading:SetText(headingUp() and L["Heading up"] or L["North up"])
+    screen.controls.center:SetShown(not follow)
+    screen.controls.heading:SetText(headingUp() and L["Heading up"] or L["North up"])
+    ns.Panel_Refresh()
 end
 
 -- Back to following the player.
@@ -273,12 +392,12 @@ function ns.Screen_View()
     return view
 end
 
--- The world point under the cursor.
-local function cursorWorld()
+-- The point under the cursor.
+local function cursorPoint()
     local cx, cy = GetCursorPosition()
     local s = screen.map:GetEffectiveScale()
     local mx, my = screen.map:GetCenter()
-    return ns.ViewToWorld(view, cx / s - mx, cy / s - my)
+    return ns.FromAtlas(ns.ViewToWorld(view, cx / s - mx, cy / s - my))
 end
 
 local function button(parent, text, w, onClick)
@@ -292,13 +411,13 @@ end
 local function create()
     screen = CreateFrame("Frame", "NavegaoScreen", UIParent, "BackdropTemplate")
     local saved = ns.Option("screenSize", nil)
-    screen:SetSize(saved and saved[1] or 360, saved and saved[2] or 400)
+    screen:SetSize(saved and saved[1] or 380, saved and saved[2] or 640)
     local pos = ns.Option("screenPos", nil)
     if pos then screen:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else screen:SetPoint("LEFT", 60, 0) end
     screen:SetFrameStrata("MEDIUM")
     screen:SetMovable(true)
     screen:SetResizable(true)
-    if screen.SetResizeBounds then screen:SetResizeBounds(240, 260, 900, 900) end
+    if screen.SetResizeBounds then screen:SetResizeBounds(300, 420, 1000, 1100) end
     screen:SetClampedToScreen(true)
     screen:EnableMouse(true)
     screen:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -311,34 +430,31 @@ local function create()
         ns.SetOption("screenSize", { screen:GetWidth(), screen:GetHeight() })
     end
 
-    -- the banner: drag it to move the window
-    local banner = CreateFrame("Frame", nil, screen)
-    banner:SetPoint("TOPLEFT", 4, -4)
-    banner:SetPoint("TOPRIGHT", -4, -4)
-    banner:SetHeight(BANNER_H)
-    banner:EnableMouse(true)
-    banner:RegisterForDrag("LeftButton")
-    banner:SetScript("OnDragStart", function() screen:StartMoving() end)
-    banner:SetScript("OnDragStop", function() screen:StopMovingOrSizing() savePlace() end)
-    banner.bg = banner:CreateTexture(nil, "BACKGROUND")
-    banner.bg:SetAllPoints()
-    banner.bg:SetColorTexture(0.04, 0.22, 0.28, 0.95)
-    banner.dist = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    banner.dist:SetPoint("RIGHT", -26, 0)
-    banner.text = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    banner.text:SetPoint("LEFT", 8, 0)
-    banner.text:SetPoint("RIGHT", banner.dist, "LEFT", -8, 0)
-    banner.text:SetJustifyH("LEFT")
-    banner.text:SetWordWrap(true)
-    local close = CreateFrame("Button", nil, banner, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 4, 4)
+    -- the title bar: drag it to move the window
+    local title = CreateFrame("Frame", nil, screen)
+    title:SetPoint("TOPLEFT", 4, -4)
+    title:SetPoint("TOPRIGHT", -4, -4)
+    title:SetHeight(TITLE_H)
+    title:EnableMouse(true)
+    title:RegisterForDrag("LeftButton")
+    title:SetScript("OnDragStart", function() screen:StartMoving() end)
+    title:SetScript("OnDragStop", function() screen:StopMovingOrSizing() savePlace() end)
+    title.text = title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title.text:SetPoint("LEFT", 6, 0)
+    title.text:SetText("|cff5fd3f0Navegao!!|r")
+    local close = CreateFrame("Button", nil, title, "UIPanelCloseButton")
+    close:SetPoint("RIGHT", 4, 0)
     close:SetScript("OnClick", function() ns.Screen_Toggle() end)
-    screen.banner = banner
+    title.show = button(title, L["Show"] .. " v", 80, function(self) ns.Layers_Menu(self) end)
+    title.show:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    screen.title = title
 
-    -- the map, clipped to its area
+    -- the route, at the bottom (its height follows its content); the map fills what is left
+    local section = ns.Panel_Attach(screen)
+
     local map = CreateFrame("Frame", nil, screen)
-    map:SetPoint("TOPLEFT", banner, "BOTTOMLEFT", 0, -2)
-    map:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -4, BAR_H + 6)
+    map:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    map:SetPoint("BOTTOMRIGHT", section, "TOPRIGHT", 0, 4)
     map:SetClipsChildren(true)
     map.bg = map:CreateTexture(nil, "BACKGROUND", nil, 0)
     map.bg:SetAllPoints()
@@ -349,8 +465,7 @@ local function create()
     map:SetScript("OnMouseDown", function(_, which)
         if which ~= "LeftButton" then return end
         if IsAltKeyDown and IsAltKeyDown() then
-            local x, y = cursorWorld()
-            local p = ns.Point(view.c, x, y)
+            local p = cursorPoint()
             p.title = ns.PointTitle(p)
             ns.Route_Add(p)
             return
@@ -367,38 +482,33 @@ local function create()
 
     local player = CreateFrame("Frame", nil, overlay)
     player:SetSize(28, 28)
-    player:SetFrameLevel(overlay:GetFrameLevel() + 5)
+    player:SetFrameLevel(overlay:GetFrameLevel() + 8)
     player.arrow = player:CreateTexture(nil, "OVERLAY")
     player.arrow:SetAllPoints()
     player.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
     screen.player = player
 
-    -- the bar: time left and the controls
-    local bar = CreateFrame("Frame", nil, screen)
-    bar:SetPoint("BOTTOMLEFT", 4, 4)
-    bar:SetPoint("BOTTOMRIGHT", -4, 4)
-    bar:SetHeight(BAR_H)
-    bar.eta = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    bar.eta:SetPoint("LEFT", 6, 0)
-    bar.zoomIn = button(bar, "+", 22, function() ns.Screen_Zoom(1) end)
-    bar.zoomIn:SetPoint("RIGHT", -18, 0)
-    bar.zoomOut = button(bar, "-", 22, function() ns.Screen_Zoom(-1) end)
-    bar.zoomOut:SetPoint("RIGHT", bar.zoomIn, "LEFT", -2, 0)
-    bar.heading = button(bar, L["North up"], 74, function()
+    -- the map's controls, over its corners
+    local controls = CreateFrame("Frame", nil, map)
+    controls:SetAllPoints()
+    controls:SetFrameLevel(overlay:GetFrameLevel() + 10)
+    controls.zoomIn = button(controls, "+", 24, function() ns.Screen_Zoom(1) end)
+    controls.zoomIn:SetPoint("TOPRIGHT", -6, -6)
+    controls.zoomOut = button(controls, "-", 24, function() ns.Screen_Zoom(-1) end)
+    controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -2)
+    controls.heading = button(controls, L["North up"], 84, function()
         ns.SetOption("headingUp", not headingUp())
         ns.Screen_Update()
     end)
-    bar.heading:SetPoint("RIGHT", bar.zoomOut, "LEFT", -4, 0)
-    bar.route = button(bar, L["Route"], 52, function() ns.Panel_Toggle() end)
-    bar.route:SetPoint("RIGHT", bar.heading, "LEFT", -4, 0)
-    bar.center = button(bar, L["Center"], 60, function() ns.Screen_Center() end)
-    bar.center:SetPoint("BOTTOM", map, "BOTTOM", 0, 6)
-    bar.center:SetFrameLevel(overlay:GetFrameLevel() + 10)
-    screen.bar = bar
+    controls.heading:SetPoint("TOPLEFT", 6, -6)
+    controls.center = button(controls, L["Center"], 70, function() ns.Screen_Center() end)
+    controls.center:SetPoint("BOTTOM", 0, 6)
+    screen.controls = controls
 
     local grip = CreateFrame("Button", nil, screen)
     grip:SetSize(14, 14)
     grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    grip:SetFrameLevel(screen:GetFrameLevel() + 20)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetScript("OnMouseDown", function() screen:StartSizing("BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp", function()
@@ -407,9 +517,8 @@ local function create()
         ns.Screen_Update()
     end)
 
-    view = { angle = 0 }
-    local w = screen.map:GetWidth()
-    view.scale = w / ns.Option("screenSpan", DEFAULT_SPAN)
+    view = { x = 0, y = 0, angle = 0 }
+    view.scale = map:GetWidth() / ns.Option("screenSpan", DEFAULT_SPAN)
 
     local since = 0
     screen:SetScript("OnUpdate", function(_, dt)
@@ -449,7 +558,7 @@ function ns.Screen_Frame()
     return screen
 end
 
--- Entering the world: the screen comes back if it was open.
+-- Entering the world: the window comes back if it was open.
 function ns.Screen_Restore()
     if ns.Option("screenShown", false) and not (screen and screen:IsShown()) then ns.Screen_Show() end
 end

@@ -18,6 +18,7 @@ describe("Screen", function()
         SlashCmdList.NAVEGAO("screen")
         local s = ns.Screen_Frame()
         s.map:SetSize(w or 400, h or 400)
+        ns.Screen_View().scale = (w or 400) / 1200 -- 1200 yards across, the default
         ns.Screen_Update()
         return s
     end
@@ -104,9 +105,10 @@ describe("Screen", function()
         local s = open()
         local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
         assert.are.equal(1, #lines)
-        assert.are.equal("Go to North", s.banner.text._text)
-        assert.are.equal("400 yd", s.banner.dist._text)
-        assert.matches("About", s.bar.eta._text, 1, true)
+        local panel = ns.Panel_Frame()
+        assert.are.equal("Go to North", panel.now._text)
+        assert.are.equal("400 yd", panel.dist._text)
+        assert.matches("About", panel.eta._text, 1, true)
         local marks = WowMock.FindAll(function(f) return f.num and f._parent == s.overlay and f:IsShown() end)
         assert.are.equal(1, #marks)
     end)
@@ -119,7 +121,7 @@ describe("Screen", function()
         for _ = 1, 40 do s.map._scripts.OnMouseWheel(s.map, 1) end
         assert.near(400 / 150, ns.Screen_View().scale, 1e-9)
         for _ = 1, 80 do s.map._scripts.OnMouseWheel(s.map, -1) end
-        assert.near(400 / 9000, ns.Screen_View().scale, 1e-9)
+        assert.near(400 / 120000, ns.Screen_View().scale, 1e-9) -- the whole world
     end)
 
     it("dragging stops following; Center follows again", function()
@@ -129,14 +131,14 @@ describe("Screen", function()
         WowMock.cursor = { 140, 100 }
         Elapse(0.05)
         assert.is_false(ns.Screen_IsFollowing())
-        assert.is_true(s.bar.center:IsShown())
+        assert.is_true(s.controls.center:IsShown())
         local view = ns.Screen_View()
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- dragged right: the view moved west (+y)
         s.map._scripts.OnMouseUp(s.map, "LeftButton")
         StandAt(0.6, 0.6)
         Elapse(0.05)
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- exploring: the player's moves don't move it
-        s.bar.center:Click()
+        s.controls.center:Click()
         assert.is_true(ns.Screen_IsFollowing())
         assert.are.equal(At(0.6, 0.6).y, ns.Screen_View().y)
     end)
@@ -154,12 +156,12 @@ describe("Screen", function()
     it("heading up turns the map with the player; the arrow then points up", function()
         local s = open()
         WowMock.facing = 1
-        s.bar.heading:Click()
+        s.controls.heading:Click()
         ns.Screen_Update()
         assert.are.equal(-1, ns.Screen_View().angle)
         assert.are.equal(0, s.player.arrow._set.SetRotation[1])
-        assert.are.equal("Heading up", s.bar.heading._text)
-        s.bar.heading:Click()
+        assert.are.equal("Heading up", s.controls.heading._text)
+        s.controls.heading:Click()
         ns.Screen_Update()
         assert.are.equal(1, s.player.arrow._set.SetRotation[1])
     end)
@@ -170,5 +172,67 @@ describe("Screen", function()
         ns.Screen_Update()
         assert.is_true(s:IsShown())
         assert.are.equal(At(0.5, 0.5).x, ns.Screen_View().x)
+    end)
+
+    describe("both continents", function()
+        it("puts Kalimdor west of the Eastern Kingdoms, and finds a point's continent back", function()
+            local ex, ey = ns.ToAtlas(At(0.5, 0.5))
+            local kx, ky = ns.ToAtlas(At(0.5, 0.5, 1))
+            assert.is_true(ky > ey + 20000) -- west is +y
+            ns.MINIMAP_TILES[1] = { [3333] = 1 }
+            local p = ns.FromAtlas(kx, ky)
+            assert.are.equal(1, p.c)
+            assert.near(At(0.5, 0.5, 1).x, p.x, 1e-6)
+            assert.are.equal(0, ns.FromAtlas(ex, ey).c)
+        end)
+
+        it("draws the other continent's tiles when the view reaches it", function()
+            ns.MINIMAP_TILES[1] = { [3333] = 777 }
+            local s = open()
+            local kx, ky = ns.ToAtlas(At(0.5, 0.5, 1))
+            s.controls.center:Hide()
+            WowMock.cursor = { 0, 0 }
+            s.map._scripts.OnMouseDown(s.map, "LeftButton")
+            -- drag the view all the way to Kalimdor
+            local view = ns.Screen_View()
+            WowMock.cursor = { (ky - view.y) * view.scale, (view.x - kx) * view.scale } -- drag right (west) and up (south)
+            Elapse(0.05)
+            s.map._scripts.OnMouseUp(s.map, "LeftButton")
+            assert.is_not_nil(WowMock.Find(function(f) return f.fileID == 777 and f:IsShown() end))
+            assert.is_nil(WowMock.Find(function(f) return f.fileID == 503333 and f:IsShown() end))
+            assert.near(kx, view.x, 1e-6)
+        end)
+
+        it("draws the hearthstone's jump to the other continent", function()
+            WowMock.bind = "Far Inn"
+            StandAt(0.5, 0.5, 1)
+            FireEvent("CHAT_MSG_SYSTEM", "")
+            StandAt(0.5, 0.5)
+            ns.Route_Add(At(0.5, 0.4, 1))
+            local s = open()
+            local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
+            assert.are.equal(2, #lines) -- the jump home, then the walk
+        end)
+
+        it("zoomed far out, draws each continent from its classic map instead of thousands of tiles", function()
+            WowMock.maps[1415] = { name = "Eastern Kingdoms", mapType = 2, c = 0, top = 0, left = 0, h = 2000, w = 2000 }
+            C_Map.GetMapArtLayers = function()
+                return { { layerWidth = 512, layerHeight = 512, tileWidth = 256, tileHeight = 256 } }
+            end
+            C_Map.GetMapArtLayerTextures = function(map) return map == 1415 and { 11, 12, 13, 14 } or {} end
+            local s = open()
+            for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
+            local art = WowMock.FindAll(function(f) return f._kind == "Texture" and f.fileID and f.fileID < 100 and f:IsShown() end)
+            assert.are.equal(4, #art)
+            assert.is_nil(WowMock.Find(function(f) return f.fileID and f.fileID > 500000 and f:IsShown() end))
+            -- art tile 1 is the map's north-west quarter: 1000 x 1000 yards centered at world (-500, -500)
+            local t = WowMock.Find(function(f) return f.fileID == 11 end)
+            local view = ns.Screen_View()
+            local sx, sy = ns.ViewToScreen(view, -500, -500)
+            assert.near(sx, t._set.SetPoint[4], 1e-6)
+            assert.near(sy, t._set.SetPoint[5], 1e-6)
+            assert.near(1000 * view.scale + 1, t._w, 1e-6)
+            C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = nil, nil
+        end)
     end)
 end)
