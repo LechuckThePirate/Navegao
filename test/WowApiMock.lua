@@ -18,6 +18,7 @@ local function resetState()
     WowMock.hooks = {}
     WowMock.time = 0
     WowMock.onTaxi = false
+    WowMock.speed = 0
     WowMock.alt = false
     WowMock.facing = 0
     -- the player's place: world coordinates (x north, y west) and continent; nil inside an instance
@@ -257,6 +258,7 @@ UnitFactionGroup = function() return WowMock.faction end
 UnitName = function() return "Tester" end
 UnitClass = function() return "Class", WowMock.class or "WARRIOR" end
 UnitOnTaxi = function() return WowMock.onTaxi or false end
+GetUnitSpeed = function() return WowMock.speed or 0 end
 UnitPosition = function()
     local p = WowMock.pos
     if not p then return nil end

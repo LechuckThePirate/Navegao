@@ -159,6 +159,7 @@ describe("Route", function()
             -- a home right by the goal: from mid-air, the hearthstone would look like the way
             WowMock.bind = "Inn"
             NavegaoCharDB.bind = { c = 0, x = At(0.85, 0.88).x, y = At(0.85, 0.88).y, name = "Inn" }
+            WowMock.speed = 30 -- off the master, the flight goes faster than any mount
         end)
 
         it("never plans from the sky, even when the game doesn't say it is flying", function()
@@ -186,10 +187,32 @@ describe("Route", function()
             assert.are.same({ "walk" }, kinds())
         end)
 
-        it("a player who walked off instead of flying is let go once the flight would have landed", function()
-            StandAt(0.3, 0.1)
+        it("on the way to the flight master, far from it, the player is not in the air", function()
+            ns.Route_Clear()
+            NavegaoCharDB.bind = nil -- (no hearthstone home by the goal here)
+            WowMock.speed = 7 -- running
+            StandAt(0.1, 0.35) -- 500 yards south of Alpha, walking to it (the route flies from there)
+            ns.Route_Add(stop(0.88, 0.9, "Far"))
+            assert.are.equal("walk", ns.Route_CurrentLeg().kind)
+            assert.is_false(ns.Route_InFlight())
+            StandAt(0.1, 0.25) -- closer, still on foot
+            assert.is_false(ns.Route_InFlight())
+            assert.matches("flight master", ns.Route_Instruction(), 1, true)
+            StandAt(0.1, 0.1) -- at the master
+            assert.is_false(ns.Route_InFlight())
+            StandAt(0.4, 0.1) -- off the master, towards Charlie, fast: now in the air
+            WowMock.speed = 30
             assert.is_true(ns.Route_InFlight())
-            Elapse(400)
+        end)
+
+        it("a player who walks off the master instead of flying is not in the air", function()
+            WowMock.speed = 7
+            StandAt(0.3, 0.1)
+            assert.is_false(ns.Route_InFlight())
+            WowMock.speed = 30 -- took off after all
+            assert.is_true(ns.Route_InFlight())
+            WowMock.speed = 0 -- landed somewhere and stood still a while
+            Elapse(11)
             assert.is_false(ns.Route_InFlight())
         end)
     end)

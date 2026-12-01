@@ -59,6 +59,12 @@ function ns.Route_FlightLeg()
     return nil
 end
 
+-- The flight master the player was last by (within LEFT_MASTER_YARDS of it), kept apart from the legs, which every
+-- replan makes anew; and when the player last went faster than any mount (FAST yards a second): only a flight does.
+-- In the air without the game saying so is: having been by this flight's master, and going that fast, lately.
+local FAST, FAST_LATELY = 18, 10
+local atMaster, lastFast
+
 function ns.Route_InFlight()
     if UnitOnTaxi("player") then return true end
     local _, leg = ns.Route_FlightLeg()
@@ -66,13 +72,15 @@ function ns.Route_InFlight()
     local here = ns.PlayerPoint()
     local n = ns.TaxiNode(leg.from)
     local fromMaster = n and ns.Distance(here, ns.Point(n.c, n.x, n.y))
-    local toLanding = ns.Distance(here, leg.to)
-    if not (fromMaster and fromMaster > LEFT_MASTER_YARDS) or (toLanding and toLanding < LANDED_YARDS) then
-        leg.leftAt = nil
+    if fromMaster and fromMaster <= LEFT_MASTER_YARDS then
+        atMaster = leg.from -- by the master: not in the air (yet)
         return false
     end
-    leg.leftAt = leg.leftAt or GetTime()
-    return GetTime() - leg.leftAt < leg.seconds * 1.5 + 60
+    local speed = GetUnitSpeed and GetUnitSpeed("player") or 0
+    if speed > FAST then lastFast = GetTime() end
+    local toLanding = ns.Distance(here, leg.to)
+    if atMaster ~= leg.from or not fromMaster or (toLanding and toLanding < LANDED_YARDS) then return false end
+    return lastFast ~= nil and GetTime() - lastFast < FAST_LATELY
 end
 
 function ns.Route_Replan()
