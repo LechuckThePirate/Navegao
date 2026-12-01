@@ -500,16 +500,85 @@ local function drawMarks(w, h)
 end
 
 -- Draws the map: where it is centered, the world, route, pins, stops and the player's arrow; then the route section.
+-- Smart zoom (the "Auto" button; on until switched off): following the player on a route, the map frames the leg
+-- under way, the player and where the leg ends (the flight master, the dock, the stop; in the air, the landing), the
+-- middle between them in the middle of the map, with room round both. A leg too long to frame at SMART_MAX yards
+-- across keeps the player SMART_EDGE of the map inside its edge, looking ahead along it. It glides there, never
+-- jumps. Zooming by hand holds it until the next leg (or a click on "Auto").
+local SMART_MIN, SMART_MAX = 300, 6000 -- yards across the map
+local SMART_FIT = 1.5                  -- the map spans the leg's length this many times
+local SMART_EDGE = 0.15
+local SMART_SPEED = 3                  -- how fast it glides (a third of the way in about a tenth of a second)
+local smartHeld                        -- the leg the player zoomed on by hand: smart zoom waits for the next one
+local smartAt                          -- when it last moved the map (for the glide)
+
+local function smartOn()
+    return ns.Option("smartZoom", true)
+end
+
+-- Where the leg under way ends, and a name for it (to know when it is another leg).
+local function smartTarget()
+    local _, flight = ns.Route_FlightLeg()
+    local target = (flight and ns.Route_InFlight()) and flight.to or ns.Route_Target()
+    if not target then return nil end
+    return target, ("%d:%d:%d"):format(target.c, math.floor(target.x), math.floor(target.y))
+end
+
+-- Moves the view toward the frame of the leg; false when there is no leg to frame (or it is held).
+local function smartFrame(here, w)
+    local target, key = smartTarget()
+    if not target or target.c ~= here.c then return false end
+    if smartHeld then
+        if smartHeld == key then return false end
+        smartHeld = nil -- another leg: back to framing
+    end
+    local hx, hy = ns.ToAtlas(here)
+    local tx, ty = ns.ToAtlas(target)
+    local d = math.sqrt((tx - hx) ^ 2 + (ty - hy) ^ 2)
+    local span = math.max(SMART_MIN, math.min(SMART_MAX, d * SMART_FIT))
+    local reach = math.min(d / 2, span * (0.5 - SMART_EDGE))
+    local cx, cy = hx, hy
+    if d > 0 then cx, cy = hx + (tx - hx) / d * reach, hy + (ty - hy) / d * reach end
+    local now = GetTime()
+    local k = smartAt and (1 - math.exp(-(now - smartAt) * SMART_SPEED)) or 1
+    smartAt = now
+    local scale = w / span
+    view.x, view.y = view.x + (cx - view.x) * k, view.y + (cy - view.y) * k
+    view.scale = math.exp(math.log(view.scale) + (math.log(scale) - math.log(view.scale)) * k)
+    return true
+end
+
+-- "Auto": off -> on; held -> framing again; on -> off.
+function ns.Screen_SmartZoom()
+    if not smartOn() then
+        ns.SetOption("smartZoom", true)
+    elseif smartHeld then
+        smartHeld = nil
+    else
+        ns.SetOption("smartZoom", false)
+    end
+    smartAt = nil
+    ns.Screen_Update()
+end
+
+function ns.Screen_SmartState()
+    if not smartOn() then return "off" end
+    return smartHeld and "held" or "on"
+end
+
 function ns.Screen_Update()
     if not (screen and screen:IsShown()) then return end
     local here = ns.PlayerPoint()
     local facing = GetPlayerFacing and GetPlayerFacing() or 0
+    local w, h = size()
     if follow and here then
-        local ax, ay = ns.ToAtlas(here)
-        if ax then view.x, view.y = ax, ay end
+        if not (smartOn() and smartFrame(here, w)) then
+            smartAt = nil
+            local ax, ay = ns.ToAtlas(here)
+            if ax then view.x, view.y = ax, ay end
+        end
     end
     view.angle = (follow and headingUp()) and -facing or 0
-    local w, h = size()
     drawWorld(w, h)
     drawRoute()
     drawLabels(w, h)
@@ -525,6 +594,9 @@ function ns.Screen_Update()
     end
     screen.controls.center:SetShown(not follow)
     screen.controls.heading:SetText(headingUp() and L["Heading up"] or L["North up"])
+    local smart = ns.Screen_SmartState()
+    screen.controls.auto:SetText((smart == "on" and "|cff33ff33" or smart == "held" and "|cffffd100" or "|cff999999")
+        .. L["Auto"] .. "|r")
     ns.Panel_Refresh()
 end
 
@@ -540,6 +612,7 @@ end
 -- inside the edge, and stops following the player.
 function ns.Screen_Reveal(p)
     if not (screen and screen:IsShown() and view and p) then return end
+    if follow and smartOn() then return end -- smart zoom frames the route itself, and the map keeps following
     local ax, ay = ns.ToAtlas(p)
     if not ax then return end
     local sx, sy = ns.ViewToScreen(view, ax, ay)
@@ -570,6 +643,11 @@ end
 -- `atCursor`: the spot under the mouse stays under it (the wheel, when exploring). Following the player, the zoom
 -- keeps them in the middle; the buttons zoom on the middle too.
 function ns.Screen_Zoom(steps, atCursor)
+    -- by hand, following on a route: smart zoom holds until the next leg
+    if follow and smartOn() then
+        local _, key = smartTarget()
+        if key then smartHeld = key end
+    end
     local sx, sy, ax, ay
     if atCursor and not follow then
         sx, sy = cursorOffset()
@@ -709,6 +787,8 @@ local function create()
     controls.zoomIn:SetPoint("TOPRIGHT", -6, -6)
     controls.zoomOut = button(controls, "-", 24, function() ns.Screen_Zoom(-1) end)
     controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -2)
+    controls.auto = button(controls, L["Auto"], 40, function() ns.Screen_SmartZoom() end)
+    controls.auto:SetPoint("TOP", controls.zoomOut, "BOTTOM", -8, -2)
     controls.heading = button(controls, L["North up"], 84, function()
         ns.SetOption("headingUp", not headingUp())
         ns.Screen_Update()

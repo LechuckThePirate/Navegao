@@ -15,6 +15,7 @@ describe("Screen", function()
     end)
 
     local function open(w, h)
+        ns.SetOption("smartZoom", false) -- (its own tests below)
         SlashCmdList.NAVEGAO("screen")
         local s = ns.Screen_Frame()
         s.map:SetSize(w or 400, h or 400)
@@ -344,5 +345,85 @@ describe("Screen", function()
         local start = lines[1]._set.SetStartPoint
         assert.are.same({ 0, 0 }, { start[3], start[4] }) -- the player, in the middle
         assert.are.same({ 0.43, 0.72, 1, 0.95 }, lines[1]._set.SetColorTexture)
+    end)
+
+    describe("smart zoom", function()
+        local function settle()
+            for _ = 1, 100 do Elapse(0.05) end
+        end
+        local function openSmart()
+            SlashCmdList.NAVEGAO("screen")
+            local s = ns.Screen_Frame()
+            s.map:SetSize(400, 400)
+            settle()
+            return s
+        end
+        local function span() return 400 / ns.Screen_View().scale end
+
+        it("frames the leg under way: the player and its end, the middle between them in the middle", function()
+            ns.Route_Add(At(0.5, 0.3)) -- 400 yards north
+            local s = openSmart()
+            assert.near(600, span(), 1e-3)                   -- 400 yards, half as much again round them
+            assert.near(At(0.5, 0.4).x, ns.Screen_View().x, 1e-3) -- 200 yards north of the player
+            assert.near(At(0.5, 0.5).y, ns.Screen_View().y, 1e-6)
+            assert.matches("Auto", s.controls.auto._text, 1, true)
+            assert.matches("33ff33", s.controls.auto._text, 1, true) -- green: on
+        end)
+
+        it("a short leg is not zoomed in past 300 yards across", function()
+            ns.Route_Add(At(0.5, 0.48))
+            openSmart()
+            assert.near(300, span(), 1e-3)
+        end)
+
+        it("a leg too long keeps the player near the edge, looking ahead", function()
+            ns.MINIMAP_TILES = {} -- (land everywhere: the walk is not over the sea)
+            NavegaoCharDB.stops = { { c = 0, x = -1000 + 20000, y = -1000, title = "Far north" } }
+            ns.Route_Replan()
+            openSmart()
+            assert.near(6000, span(), 0.1)
+            assert.near(-1000 + 6000 * 0.35, ns.Screen_View().x, 0.1) -- the player 15% of the map inside its edge
+        end)
+
+        it("glides to the new frame, never jumps", function()
+            ns.Route_Add(At(0.5, 0.3))
+            openSmart()
+            ns.Route_Set(At(0.5, 0.1)) -- now 800 yards north: 1200 across
+            Elapse(0.05)
+            local mid = span()
+            assert.is_true(mid > 600 and mid < 1200)
+            settle()
+            assert.near(1200, span(), 1)
+        end)
+
+        it("zooming by hand holds it until the next leg; Auto resumes it, and switches it off", function()
+            ns.Route_Add(At(0.5, 0.3))
+            ns.Route_Add(At(0.9, 0.3))
+            local s = openSmart()
+            s.map._scripts.OnMouseWheel(s.map, 2)
+            local held = span()
+            Elapse(1)
+            assert.near(held, span(), 1e-6)
+            assert.matches("ffd100", s.controls.auto._text, 1, true) -- yellow: held
+            s.controls.auto:Click()
+            settle()
+            assert.near(600, span(), 1)
+            s.controls.auto:Click()
+            assert.is_false(NavegaoCharDB.options.smartZoom)
+            Elapse(0.05)
+            assert.are.equal(At(0.5, 0.5).x, ns.Screen_View().x) -- off: centred on the player
+            -- held, then the next leg: framing again
+            s.controls.auto:Click()
+            s.map._scripts.OnMouseWheel(s.map, 2)
+            StandAt(0.5, 0.3) -- the first stop reached: the next leg
+            Elapse(0.5)
+            settle()
+            assert.near(1200, span(), 1) -- the next leg, 800 yards east, framed
+        end)
+
+        it("without a route it just follows the player", function()
+            openSmart()
+            assert.are.equal(At(0.5, 0.5).x, ns.Screen_View().x)
+        end)
     end)
 end)

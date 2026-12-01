@@ -52,6 +52,7 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Your corpse"] = "Tu cadáver",
     ["not in this client"] = "no disponible en este cliente",
     ["Center"] = "Centrar",
+    ["Auto"] = "Auto",
     ["North up"] = "Norte arriba",
     ["Heading up"] = "Rumbo arriba",
     ["No route. Alt-click the map to add a stop."] = "Sin ruta. Alt+clic en el mapa para añadir una parada.",
