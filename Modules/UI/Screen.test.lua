@@ -341,7 +341,7 @@ describe("Screen", function()
         WowMock.onTaxi = true
         local s = open()
         local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
-        assert.are.equal(2, #lines) -- the flight's rest, then the last walk
+        assert.are.equal(3, #lines) -- the flight's rest (on to Charlie, then down to Bravo), then the last walk
         local start = lines[1]._set.SetStartPoint
         assert.are.same({ 0, 0 }, { start[3], start[4] }) -- the player, in the middle
         assert.are.same({ 0.43, 0.72, 1, 0.95 }, lines[1]._set.SetColorTexture)

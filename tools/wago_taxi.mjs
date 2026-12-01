@@ -77,6 +77,30 @@ for (const r of pointsCsv) {
     splines.get(id).push({ i: num(r.NodeIndex), c: num(r.ContinentID), x: num(r.Loc_0), y: num(r.Loc_1), z: num(r.Loc_2), delay: num(r.Delay) });
 }
 
+// A flight's line, simplified (Douglas-Peucker, LINE_TOLERANCE yards): the points where it turns, ends kept.
+const LINE_TOLERANCE = 25;
+function simplify(pts) {
+    if (pts.length < 3) return pts;
+    const keep = new Array(pts.length).fill(false);
+    keep[0] = keep[pts.length - 1] = true;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+        const [a, b] = stack.pop();
+        const A = pts[a], Bp = pts[b];
+        const dx = Bp.x - A.x, dy = Bp.y - A.y, len = Math.hypot(dx, dy) || 1;
+        let worst = -1, wd = 0;
+        for (let k = a + 1; k < b; k++) {
+            const d = Math.abs(dy * (pts[k].x - A.x) - dx * (pts[k].y - A.y)) / len;
+            if (d > wd) { wd = d; worst = k; }
+        }
+        if (worst >= 0 && wd > LINE_TOLERANCE) {
+            keep[worst] = true;
+            stack.push([a, worst], [worst, b]);
+        }
+    }
+    return pts.filter((_, k) => keep[k]);
+}
+
 const paths = [];
 const seen = new Set();
 const flightPaths = new Set(); // the paths between two flight masters (the rest are boats, zeppelins, scripted rides)
@@ -98,7 +122,7 @@ for (const r of pathsCsv) {
         const a = nodes.get(from), b = nodes.get(to);
         len = Math.hypot(b.x - a.x, b.y - a.y);
     }
-    paths.push({ from, to, cost: num(r.Cost), len: round1(len), delay });
+    paths.push({ from, to, cost: num(r.Cost), len: round1(len), delay, line: simplify(pts.filter((q) => q.c === pts[0].c)) });
 }
 paths.sort((a, b) => a.from - b.from || a.to - b.to);
 
@@ -123,6 +147,14 @@ out.push("");
 out.push("-- direct legs: { from node, to node, price in copper, length in yards, seconds stopped on the way }");
 out.push("ns.TAXI_PATHS = {");
 for (const p of paths) out.push(`    { ${p.from}, ${p.to}, ${p.cost}, ${p.len}, ${p.delay} },`);
+out.push("}");
+out.push("");
+out.push(`-- the way each leg flies: ["from-to"] = { x1, y1, x2, y2, ... } (world yards, the points where it turns, ${LINE_TOLERANCE} yards off at most)`);
+out.push("ns.TAXI_LINES = {");
+for (const p of paths) {
+    if (!p.line || p.line.length < 2) continue;
+    out.push(`    ["${p.from}-${p.to}"] = { ${p.line.map((q) => `${Math.round(q.x)}, ${Math.round(q.y)}`).join(", ")} },`);
+}
 out.push("}");
 out.push("");
 

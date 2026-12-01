@@ -30,6 +30,14 @@ describe("Data", function()
         end
     end)
 
+    it("has the way each leg flies, from one master to the other", function()
+        for _, p in ipairs(ns.TAXI_PATHS) do
+            local line = ns.TAXI_LINES[p[1] .. "-" .. p[2] ]
+            assert.is_not_nil(line, p[1] .. "-" .. p[2])
+            assert.is_true(#line >= 4 and #line % 2 == 0)
+        end
+    end)
+
     it("has the boats and zeppelins between the old ports, each with its docks", function()
         local byPath = {}
         for _, t in ipairs(ns.TRANSPORTS) do

@@ -92,17 +92,10 @@ function ns.Map_Refresh()
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
-            if i == flightIndex then
-                segment(at, leg.to, "fly")
-            elseif leg.kind == "fly" then
-                local from = ns.TaxiNode(leg.from)
-                local prev = from and ns.Point(from.c, from.x, from.y) or at
-                for _, hop in ipairs(leg.hops or {}) do
-                    local nd = ns.TaxiNode(hop)
-                    local p = nd and ns.Point(nd.c, nd.x, nd.y)
-                    segment(prev, p, "fly")
-                    prev = p
-                end
+            if leg.kind == "fly" then
+                -- the way it really flies; in the air, from the player on
+                local points = ns.FlightLine(leg, i == flightIndex and at or nil)
+                for k = 2, #points do segment(points[k - 1], points[k], "fly") end
             else
                 -- a walk over the ground goes through its path's points (the ones still ahead)
                 local prev = at

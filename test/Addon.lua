@@ -78,6 +78,7 @@ function TestTaxi(ns)
         { 4, 3, 100, 1600, 0 },
     }
     ns.TRANSPORTS = {} -- none, unless a test adds one (TestBoat)
+    ns.TAXI_LINES = {} -- the legs fly straight, unless a test says how
     ns.MINIMAP_TILES = {} -- no land data: land everywhere, unless a test says where
 end
 

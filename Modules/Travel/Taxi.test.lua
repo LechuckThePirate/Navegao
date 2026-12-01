@@ -49,6 +49,22 @@ describe("Taxi", function()
         assert.is_nil(ns.TaxiTrip(1, 1))
     end)
 
+    it("draws a flight the way it really flies, and in the air from the player on", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        local a, c = At(0.1, 0.1), At(0.9, 0.1)
+        -- leg 1-3 bows south on its way; leg 3-2 has no line in the data: straight
+        ns.TAXI_LINES = { ["1-3"] = { a.x, a.y, At(0.5, 0.3).x, At(0.5, 0.3).y, c.x, c.y } }
+        local leg = { kind = "fly", from = 1, hops = { 3, 2 } }
+        local line = ns.FlightLine(leg)
+        assert.are.equal(4, #line) -- Alpha, the bow, Charlie, Bravo
+        assert.are.equal(At(0.5, 0.3).x, line[2].x)
+        assert.are.equal(At(0.9, 0.9).x, line[4].x)
+        local rest = ns.FlightLine(leg, At(0.55, 0.28)) -- past the bow
+        assert.are.equal(At(0.55, 0.28).x, rest[1].x)
+        assert.are.equal(c.x, rest[2].x) -- on to Charlie
+        assert.are.equal(3, #rest)
+    end)
+
     it("times a flight taken and uses that from then on", function()
         OpenFlightMap({ [2] = true, [3] = true }, 1)
         TakeTaxiNode(2) -- slot 2 is node 2
