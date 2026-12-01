@@ -101,6 +101,60 @@ describe("Terrain", function()
         assert.is_true(onRoad >= 1)
     end)
 
+    -- the ways out of some chunks ({ gx, gy, ways }), as tools/terrain_slopes.mjs writes them (the box of grid())
+    local function exits(entries)
+        local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        local ch = function(v) return B64:sub(v + 1, v + 1) end
+        local rows = {}
+        for gy = 512, 575 do
+            local r = ""
+            for _, e in ipairs(entries) do
+                if e[2] == gy then
+                    local col = e[1] - 512
+                    r = r .. ch(col % 64) .. ch(math.floor(col / 64)) .. ch(e[3] % 64) .. ch(math.floor(e[3] / 64))
+                end
+            end
+            rows[#rows + 1] = r
+        end
+        return { 32, 32, 64, 64, rows }
+    end
+    local EAST_WEST, NORTH_SOUTH = 1 + 2, 4 + 8
+
+    -- whether a walk's path goes round the wall's ends
+    local function goesRound(legs)
+        for _, p in ipairs(legs[1].path or {}) do
+            if p.x > At(0.5, 0).x or p.x < At(0.5, 0.7).x then return true end
+        end
+        return false
+    end
+
+    it("crosses a steep wall by a narrow ramp the cells say it has (a way out each side)", function()
+        wall()
+        local gx, gy = ns.CellOf(At(0.5, 0.3).x, At(0.5, 0.3).y)
+        ns.ROUGH = { [0] = ns.STEEP[0] }
+        ns.EXITS = { [0] = exits({ { gx, gy, EAST_WEST } }) }
+        local legs = ns.Plan(ns.PlayerPoint(), At(0.8, 0.3))
+        assert.is_false(goesRound(legs))
+        assert.are.equal(EAST_WEST, ns.ChunkExits(0, gx, gy))
+        assert.is_nil(ns.ChunkExits(0, gx, gy - 1))
+    end)
+
+    it("but not by a chunk whose ways out don't face the way, nor a rough band with none", function()
+        wall()
+        local gx, gy = ns.CellOf(At(0.5, 0.3).x, At(0.5, 0.3).y)
+        ns.ROUGH = { [0] = ns.STEEP[0] }
+        ns.EXITS = { [0] = exits({ { gx, gy, NORTH_SOUTH } }) }
+        assert.is_true(goesRound(ns.Plan(ns.PlayerPoint(), At(0.8, 0.3))))
+        -- the wall only rough (crossable but dear), every chunk of it with no way out: a cliff
+        local entries = {}
+        local _, top = ns.CellOf(At(0.5, 0).x, At(0.5, 0).y)
+        local _, bottom = ns.CellOf(At(0.5, 0.7).x, At(0.5, 0.7).y)
+        for y = top, bottom do entries[#entries + 1] = { gx, y, 0 } end
+        ns.EXITS = { [0] = exits(entries) }
+        ns.STEEP = { [0] = grid({}) }
+        assert.is_true(goesRound(ns.Plan(ns.PlayerPoint(), At(0.8, 0.3))))
+    end)
+
     it("a goal shut in by cliffs is still reached, in a straight line", function()
         local cells = {}
         local gx, gy = ns.CellOf(At(0.8, 0.3).x, At(0.8, 0.3).y)

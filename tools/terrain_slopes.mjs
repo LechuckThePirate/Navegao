@@ -56,9 +56,10 @@ async function tilesOf(c) {
     return out;
 }
 
-// The share (0-255) of steep cells in each of a tile's 256 chunks, row by row from the north-west.
-function steepOf(buf) {
-    const out = new Uint8Array(256);
+// The slope (whole degrees, rounded up) of each of the 8 x 8 cells (4.2 yards) of a tile's 256 chunks: chunk k = row * 16 + col
+// from the north-west, its cell (r, c) at k * 64 + r * 8 + c. A chunk the file lacks is flat (as it always was).
+function cellsOf(buf) {
+    const out = new Uint8Array(256 * 64);
     for (const ch of chunksOf(buf)) {
         if (ch.id !== "MCNK") continue;
         const k = buf.readUInt32LE(ch.start + 8) * 16 + buf.readUInt32LE(ch.start + 4); // its header: indexY, indexX
@@ -69,33 +70,53 @@ function steepOf(buf) {
         for (let i = 0; i < 145; i++) h.push(buf.readFloatLE(mcvt.start + i * 4));
         // rows of 9 corners then 8 middles: corner (r, c) at 17 r + c, middle (r, c) at 17 r + 9 + c
         const corner = (r, c) => h[17 * r + c], middle = (r, c) => h[17 * r + 9 + c];
-        let steep = 0;
         for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
             const m = middle(r, c), half = CELL * Math.SQRT2 / 2;
             const rise = Math.max(Math.abs(corner(r, c) - m), Math.abs(corner(r, c + 1) - m),
                 Math.abs(corner(r + 1, c) - m), Math.abs(corner(r + 1, c + 1) - m));
-            if (rise / half > MAX_SLOPE) steep++;
+            out[k * 64 + r * 8 + c] = Math.ceil(Math.atan(rise / half) * 180 / Math.PI); // (up: over 50 iff steeper than 50)
         }
-        out[k] = Math.round(steep / 64 * 255);
     }
     return out;
 }
 
+// Whether a cell is too steep to walk up.
+const MAX_DEGREES = Math.atan(MAX_SLOPE) * 180 / Math.PI;
+const isSteep = (deg) => deg > MAX_DEGREES;
+
+// The share (0-255) of steep cells in each of a tile's 256 chunks, row by row from the north-west.
+function steepOfCells(cells) {
+    const out = new Uint8Array(256);
+    for (let k = 0; k < 256; k++) {
+        let steep = 0;
+        for (let i = 0; i < 64; i++) if (isSteep(cells[k * 64 + i])) steep++;
+        out[k] = Math.round(steep / 64 * 255);
+    }
+    return out;
+}
+function steepOf(buf) {
+    return steepOfCells(cellsOf(buf));
+}
+
+// Each tile's cells' slopes (`<continent>_cells/x_y.cells`, 16 KB) and its chunks' steep shares (`_steep/x_y.steep`).
 async function fetchContinent(c) {
-    const dir = `${CACHE}/${CONTINENTS[c].folder}_steep`;
+    const dir = `${CACHE}/${CONTINENTS[c].folder}_steep`, cellDir = `${CACHE}/${CONTINENTS[c].folder}_cells`;
     mkdirSync(dir, { recursive: true });
+    mkdirSync(cellDir, { recursive: true });
     const tiles = await tilesOf(c);
     let done = 0;
     for (const t of tiles) {
         done++;
-        const out = `${dir}/${t.x}_${t.y}.steep`;
+        const out = `${cellDir}/${t.x}_${t.y}.cells`;
         if (existsSync(out)) continue;
         const buf = await download(t.root);
         await sleep(DELAY_MS);
-        const steep = buf ? steepOf(buf) : new Uint8Array(0);
-        writeFileSync(out, steep);
+        const cells = buf ? cellsOf(buf) : new Uint8Array(0);
+        const steep = buf ? steepOfCells(cells) : new Uint8Array(0);
+        writeFileSync(`${dir}/${t.x}_${t.y}.steep`, steep);
+        writeFileSync(out, cells);
         let blocked = 0;
-        for (const v of steep) if (v > share * 255) blocked++;
+        for (const v of steep) if (v > STEEP_SHARE * 255) blocked++;
         console.log(`${CONTINENTS[c].folder} ${done}/${tiles.length} ${t.x}_${t.y} ${buf ? buf.length : 0} bytes, ${blocked} steep chunks`);
     }
 }
@@ -154,7 +175,113 @@ function buildContinent(c, share, picture) {
         writeFileSync(`${CACHE}/steep_${c}.pgm`, Buffer.concat([Buffer.from(`P5 ${W} ${H} 255\n`), img]));
         execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", `${CACHE}/steep_${c}.pgm`, `${CACHE}/steep_${c}.png`]);
     }
-    return { minX, minY, W, H, rows };
+    return { minX, minY, W, H, rows, grid };
+}
+
+// Which ways out of each rough chunk the ground lets one walk (the planner's fine grid only knows whole chunks: a
+// narrow ramp winding between cliffs, a pass two cells wide, would be lost in them). A chunk's way is its biggest
+// patch of walkable cells (4-connected; MIN_PATCH at least); a way out to a neighbour is one of the patch's cells by
+// the side (or the corner) with a walkable cell of the neighbour across it, in the neighbour's own patch when that is
+// rough too; out by a corner, also a walkable cell of one of the two chunks beside the corner (no squeezing between
+// two cliffs). Bits in the order of the planner's steps: east, west, south, north, south-east, north-east, south-west,
+// north-west. Only rough chunks have an entry; the others are open every way.
+const MIN_PATCH = 3;
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function buildExits(c, rough) {
+    const cellDir = `${CACHE}/${CONTINENTS[c].folder}_cells`;
+    const cells = new Map(); // "x_y" -> Uint8Array, loaded as needed
+    const tileCells = (tx, ty) => {
+        const k = `${tx}_${ty}`;
+        if (!cells.has(k)) {
+            const f = `${cellDir}/${k}.cells`;
+            const d = existsSync(f) ? readFileSync(f) : null;
+            cells.set(k, d && d.length === 256 * 64 ? d : null);
+        }
+        return cells.get(k);
+    };
+    const { minX, minY, W, H, grid } = rough;
+    // a cell of the whole continent (8 a chunk side): walkable? (unknown: walkable)
+    const walkable = (cx, cy) => {
+        if (cx < 0 || cy < 0) return true;
+        const gx = Math.floor(cx / 8), gy = Math.floor(cy / 8);
+        const d = tileCells(minX + Math.floor(gx / 16), minY + Math.floor(gy / 16));
+        if (!d) return true;
+        const k = (gy % 16) * 16 + (gx % 16);
+        return !isSteep(d[k * 64 + (cy % 8) * 8 + (cx % 8)]);
+    };
+    const isRough = (gx, gy) => gx >= 0 && gy >= 0 && gx < W && gy < H && grid[gy * W + gx] === 1;
+    // each rough chunk's patch: a Set of its cells (r * 8 + c), or null when it has none
+    const patches = new Map();
+    const patchOf = (gx, gy) => {
+        const key = gy * W + gx;
+        if (patches.has(key)) return patches.get(key);
+        let best = null;
+        const seen = new Uint8Array(64);
+        for (let i = 0; i < 64; i++) {
+            if (seen[i] || !walkable(gx * 8 + (i % 8), gy * 8 + Math.floor(i / 8))) continue;
+            const piece = [i];
+            seen[i] = 1;
+            for (let p = 0; p < piece.length; p++) {
+                const r = Math.floor(piece[p] / 8), cc = piece[p] % 8;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nr = r + dy, nc = cc + dx, j = nr * 8 + nc;
+                    if (nr < 0 || nc < 0 || nr > 7 || nc > 7 || seen[j]) continue;
+                    if (!walkable(gx * 8 + nc, gy * 8 + nr)) continue;
+                    seen[j] = 1;
+                    piece.push(j);
+                }
+            }
+            if (!best || piece.length > best.length) best = piece;
+        }
+        const patch = best && best.length >= MIN_PATCH ? new Set(best) : null;
+        patches.set(key, patch);
+        return patch;
+    };
+    // a cell (r, c) of chunk (gx, gy), c and r possibly off its edge: in the way of that chunk?
+    const onWay = (gx, gy, r, cc) => {
+        const ox = Math.floor(cc / 8), oy = Math.floor(r / 8);
+        const hx = gx + ox, hy = gy + oy, lr = r - oy * 8, lc = cc - ox * 8;
+        if (!walkable(hx * 8 + lc, hy * 8 + lr)) return false;
+        if (!isRough(hx, hy)) return true;
+        const p = patchOf(hx, hy);
+        return p !== null && p.has(lr * 8 + lc);
+    };
+    const exitsOf = (gx, gy) => {
+        const p = patchOf(gx, gy);
+        if (!p) return 0;
+        let bits = 0;
+        STEPS.forEach(([dx, dy], b) => {
+            let open = false;
+            if (dx === 0 || dy === 0) { // a side: any of its 8 cells
+                for (let i = 0; i < 8 && !open; i++) {
+                    const r = dy === 0 ? i : (dy > 0 ? 7 : 0), cc = dx === 0 ? i : (dx > 0 ? 7 : 0);
+                    open = p.has(r * 8 + cc) && onWay(gx, gy, r + dy, cc + dx);
+                }
+            } else { // a corner: its cell, the one across, and one of the two beside
+                const r = dy > 0 ? 7 : 0, cc = dx > 0 ? 7 : 0;
+                open = p.has(r * 8 + cc) && onWay(gx, gy, r + dy, cc + dx)
+                    && (onWay(gx, gy, r, cc + dx) || onWay(gx, gy, r + dy, cc));
+            }
+            if (open) bits |= 1 << b;
+        });
+        return bits;
+    };
+    const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const rows = [];
+    let entries = 0, known = 0;
+    for (let gy = 0; gy < H; gy++) {
+        let s = "";
+        for (let gx = 0; gx < W; gx++) {
+            if (!isRough(gx, gy)) continue;
+            if (!tileCells(minX + Math.floor(gx / 16), minY + Math.floor(gy / 16))) continue; // no cells (yet)
+            const e = exitsOf(gx, gy);
+            s += B64[gx & 63] + B64[gx >> 6] + B64[e & 63] + B64[e >> 6];
+            entries++;
+            if (e) known++;
+        }
+        rows.push(s);
+    }
+    return { minX, minY, W, H, rows, entries, known };
 }
 
 const cmd = process.argv[2];
@@ -170,11 +297,13 @@ if (cmd === "fetch") {
     out.push("-- [continent] = { tileX, tileY (the box's first tile), w, h (chunks), rows (base64, 6 chunks a character, bit 1 =");
     out.push("-- the first of them; a chunk is 33.3 yards) }. STEEP: too steep to cross (over STEEP_SHARE of it); ROUGH:");
     out.push("-- crossable but dearly (over ROUGH_SHARE).");
+    const roughOf = {};
     for (const [name, share] of [["STEEP", STEEP_SHARE], ["ROUGH", ROUGH_SHARE]]) {
         out.push(`ns.${name} = {`);
         for (const c of only) {
             const g = buildContinent(c, share, name === "STEEP");
             if (!g) continue;
+            if (name === "ROUGH") roughOf[c] = g;
             out.push(`    [${c}] = { ${g.minX}, ${g.minY}, ${g.W}, ${g.H}, {`);
             for (const r of g.rows) out.push(`        "${r}",`);
             out.push("    } },");
@@ -183,6 +312,20 @@ if (cmd === "fetch") {
         out.push("}");
         out.push("");
     }
+    out.push("-- [continent] = { tileX, tileY, w, h (the box of ROUGH), rows: per row, 4 characters a rough chunk (column, then");
+    out.push("-- its ways out: bits east, west, south, north, south-east, north-east, south-west, north-west; both base64, low");
+    out.push("-- digit first). A rough chunk without an entry has no cells known: steep blocks it as before.");
+    out.push("ns.EXITS = {");
+    for (const c of only) {
+        if (!roughOf[c]) continue;
+        const e = buildExits(c, roughOf[c]);
+        out.push(`    [${c}] = { ${e.minX}, ${e.minY}, ${e.W}, ${e.H}, {`);
+        for (const r of e.rows) out.push(`        "${r}",`);
+        out.push("    } },");
+        console.log(`EXITS continent ${c}: ${e.entries} rough chunks, ${e.known} with a way out`);
+    }
+    out.push("}");
+    out.push("");
     writeFileSync("Data/Forever/Steep.lua", out.join("\n"));
     console.log("Data/Forever/Steep.lua written");
 } else {

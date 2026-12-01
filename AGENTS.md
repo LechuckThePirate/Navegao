@@ -36,7 +36,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
   1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
 - `Modules/Travel/Terrain.lua` the ground as a grid of the terrain's chunks (33.3 yards): `Data/Forever/Steep.lua`
-  (too steep to cross) and `RoadGrid.lua` (roads), one bit a chunk, base64 rows. The planner floods it (binary heap)
+  (too steep to cross, rough, and each rough chunk's ways out, `ns.EXITS`, from its 8 x 8 cells' slopes: a narrow
+  ramp between cliffs stays open, a cliff band is shut) and `RoadGrid.lua` (roads), one bit a chunk, base64 rows. The planner floods it (binary heap)
   2500 yards round the start and the goal: walks there go round mountains and the sea and, with "Follow roads", along
   roads, carrying `leg.path`; no way over the ground → planned again over straight lines.
 - `Data/Forever/Steep.lua` and `RoadGrid.lua` are **generated** by `node tools/terrain_slopes.mjs fetch|build` and

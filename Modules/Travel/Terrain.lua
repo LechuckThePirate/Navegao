@@ -56,6 +56,32 @@ function ns.IsRoadCell(c, gx, gy)
     return bit(ns.ROAD_GRID and ns.ROAD_GRID[c], gx, gy)
 end
 
+-- The ways out of a rough chunk (ns.EXITS, from its 8 x 8 cells' slopes: a narrow ramp between cliffs is a way, a
+-- cliff band is none): bits in the order of the flood's STEPS; nil for a chunk with no entry (open every way, or, when
+-- steep, not crossable at all). Each row is decoded the first time it is looked at.
+local exitRows = setmetatable({}, { __mode = "k" })
+function ns.ChunkExits(c, gx, gy)
+    local grid = ns.EXITS and ns.EXITS[c]
+    if not grid then return nil end
+    local row = gy - grid[2] * 16
+    if row < 0 or row >= grid[4] then return nil end
+    local rows = exitRows[grid]
+    if not rows then
+        rows = {}
+        exitRows[grid] = rows
+    end
+    local r = rows[row]
+    if not r then
+        r = {}
+        local s = grid[5][row + 1] or ""
+        for i = 1, #s - 3, 4 do
+            r[B64V[s:byte(i)] + B64V[s:byte(i + 1)] * 64] = B64V[s:byte(i + 2)] + B64V[s:byte(i + 3)] * 64
+        end
+        rows[row] = r
+    end
+    return r[gx - grid[1] * 16]
+end
+
 local function followRoads()
     return ns.Option("followRoads", false)
 end
@@ -77,7 +103,10 @@ local COARSE_BLOCKED = 10 -- of its 16 chunks: a pass two chunks wide (67 yards)
 -- What a yard of a chunk costs (nil: not crossable), with "Follow roads" (roads) and "Avoid mountains" (mountains).
 local function chunkCost(c, gx, gy, free, roads, mountains)
     if not free then
-        if mountains and ns.IsSteepCell(c, gx, gy) then return nil end
+        if mountains then
+            local ways = ns.ChunkExits(c, gx, gy)
+            if ways == 0 or (ways == nil and ns.IsSteepCell(c, gx, gy)) then return nil end
+        end
         local x, y = ns.CellCenter(gx, gy)
         if not ns.IsLand(c, x, y) then return nil end
     end
@@ -87,9 +116,21 @@ local function chunkCost(c, gx, gy, free, roads, mountains)
     return unit
 end
 
+-- How many ways out a chunk has (8: no entry).
+local function waysCount(ways)
+    if ways == nil then return 8 end
+    local n = 0
+    while ways > 0 do
+        n = n + ways % 2
+        ways = math.floor(ways / 2)
+    end
+    return n
+end
+
 local coarseCache, coarseKey = {}, nil
 local function coarseCost(c, cx, cy, roads, mountains)
-    local settings = tostring(roads) .. tostring(mountains)
+    local settings = tostring(roads) .. tostring(mountains) .. tostring(ns.STEEP) .. tostring(ns.ROUGH)
+        .. tostring(ns.EXITS) .. tostring(ns.ROAD_GRID)
     if settings ~= coarseKey then coarseCache, coarseKey = {}, settings end
     local k = c * 2 ^ 32 + cy * 65536 + cx
     local v = coarseCache[k]
@@ -99,6 +140,10 @@ local function coarseCost(c, cx, cy, roads, mountains)
             for dx = 0, COARSE - 1 do
                 local gx, gy = cx * COARSE + dx, cy * COARSE + dy
                 local unit = chunkCost(c, gx, gy, false, roads, mountains)
+                -- a steep chunk with a way through it (two ways out at least) only slows; else it blocks
+                if unit and mountains and ns.IsSteepCell(c, gx, gy) and waysCount(ns.ChunkExits(c, gx, gy)) < 2 then
+                    unit = nil
+                end
                 if not unit then blocked = blocked + 1 elseif unit >= ROUGH then blocked = blocked + 0.5 end
                 road = road or ns.IsRoadCell(c, gx, gy)
             end
@@ -164,6 +209,13 @@ local function unkey(k) return k % 65536, math.floor(k / 65536) end
 
 local STEPS = { { 1, 0, 1 }, { -1, 0, 1 }, { 0, 1, 1 }, { 0, -1, 1 },
     { 1, 1, math.sqrt(2) }, { 1, -1, math.sqrt(2) }, { -1, 1, math.sqrt(2) }, { -1, -1, math.sqrt(2) } }
+local BACK = { 2, 1, 4, 3, 8, 7, 6, 5 } -- the step the other way
+local BIT = { 1, 2, 4, 8, 16, 32, 64, 128 }
+-- the step of (dx, dy), straight
+local function straight(dx, dy)
+    if dy == 0 then return dx > 0 and 1 or 2 end
+    return dy > 0 and 3 or 4
+end
 
 -- The cell of a world point at a scale, and a cell's middle.
 local function cellAt(x, y, scale)
@@ -182,6 +234,7 @@ local floods = {}
 local function floodKey(c, sx, sy, reach, scale, roads, mountains)
     return table.concat({ c, sx, sy, reach, scale, tostring(roads), tostring(mountains),
         tostring(ns.STEEP and ns.STEEP[c]), tostring(ns.ROUGH and ns.ROUGH[c]), tostring(ns.ROAD_GRID and ns.ROAD_GRID[c]),
+        tostring(ns.EXITS and ns.EXITS[c]),
         tostring(ns.MINIMAP_TILES and ns.MINIMAP_TILES[c]) }, ":")
 end
 
@@ -215,6 +268,25 @@ function ns.TerrainFlood(p, reach, coarse, corridor)
         end
         return v
     end
+    -- a chunk's ways out (ns.ChunkExits; false: open every way), worked out once a chunk; only the fine grid has them
+    local useWays = mountains and scale == 1 and ns.EXITS ~= nil and ns.EXITS[c] ~= nil
+    local waysMemo = {}
+    local function waysAt(gx, gy, k)
+        local v = waysMemo[k]
+        if v == nil then
+            v = ns.ChunkExits(c, gx, gy) or false
+            waysMemo[k] = v
+        end
+        return v
+    end
+    -- whether the ground lets one step from a cell to the next (step i): out of the one, into the other
+    local function passes(gx, gy, i)
+        if not useWays then return true end
+        local st = STEPS[i]
+        local nx, ny = gx + st[1], gy + st[2]
+        local a, b = waysAt(gx, gy, key(gx, gy)), waysAt(nx, ny, key(nx, ny))
+        return (not a or math.floor(a / BIT[i]) % 2 == 1) and (not b or math.floor(b / BIT[BACK[i]]) % 2 == 1)
+    end
     local start = key(sx, sy)
     local cost, prev, done = { [start] = 0 }, {}, {}
     local heap = { keys = {}, costs = {}, n = 0 }
@@ -238,9 +310,15 @@ function ns.TerrainFlood(p, reach, coarse, corridor)
                         unit = cellCost(c, nx, ny, true, scale, roads, mountains)
                     else
                         unit = unitAt(nx, ny, nk)
-                        -- no cutting a corner between two cells that can't be crossed (a thin diagonal cliff)
-                        if unit and i > 4 and not (unitAt(nx, gy, key(nx, gy)) or unitAt(gx, ny, key(gx, ny))) then
-                            unit = false
+                        if unit and not passes(gx, gy, i) then unit = false end
+                        -- no cutting a corner: a diagonal step needs a way round it by one of the two cells beside
+                        -- (a thin diagonal cliff has none)
+                        if unit and i > 4 then
+                            local ix, iy = straight(st[1], 0), straight(0, st[2])
+                            if not ((unitAt(nx, gy, key(nx, gy)) and passes(gx, gy, ix) and passes(nx, gy, iy))
+                                or (unitAt(gx, ny, key(gx, ny)) and passes(gx, gy, iy) and passes(gx, ny, ix))) then
+                                unit = false
+                            end
                         end
                     end
                     if unit then
