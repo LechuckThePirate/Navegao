@@ -18,9 +18,11 @@ const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3;
 const PX = 8;          // mask pixels a chunk side: 4.2 yards a pixel, 128 a tile side
 const THRESHOLD = 110; // alpha (0-255) a road texture needs to count
-// The textures roads and trails are painted with: named so, the cobblestones, the trodden dirt Kalimdor's trails share
-// ("footprints") and Stonetalon's trail sand (checked by eye: thin lines that branch, tools/local/trail_finder.mjs).
-const ROAD_TEXTURES = /cobblestone(base|2)?_s|road|footprint|stonetalonsand/;
+// The textures roads and trails are painted with: named so, the cobblestones (Gilneas' too), the trodden dirt Kalimdor's
+// trails share ("footprints"), Stonetalon's trail sand, the Badlands' sand, Winterspring's dirt and the Western
+// Plaguelands' (checked by eye: thin lines that branch, tools/local/trail_census.mjs). Not the Hinterlands' or Arathi's
+// dirt: the zone's own ground over half of it, a road on it can't be told from the rest.
+const ROAD_TEXTURES = /cobblestone(base|2|f)?_s|road|footprint|stonetalonsand|badlandssand_s|winterspringdirt|westplaguedbasedirt/;
 // The textures each tile keeps a mask of (tools/local/terrain/<continent>_tex/), so trying another as a road needs no
 // new download: every kind of road, path, dirt, sand, gravel, mud...
 const CANDIDATES = /road|cobble|brick|street|path|footprint|dirt|sand|gravel|smooth|mud|track/;
