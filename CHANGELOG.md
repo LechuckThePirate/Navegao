@@ -3,8 +3,7 @@
 ## Unreleased
 
 - New: routes from where you stand to one or more stops, on foot (never across the open sea), by flight path and with
-  the hearthstone, the fastest
-  way the character can take.
+  the hearthstone, the fastest way the character can take.
 - New: every flight master and leg of the Forever client, from its own flight tables; the ones your character knows
   are learnt each time you open a flight master's map, and each flight you take is timed for better estimates.
 - New: an arrow that follows the route, or TomTom's arrow fed with each leg when TomTom is installed.
