@@ -24,6 +24,26 @@ local function xy(v)
     return v:GetXY()
 end
 
+-- The first of these atlases the client has (nil for none): names change between clients.
+local function atlasOf(names)
+    if not (C_Texture and C_Texture.GetAtlasInfo) then return nil end
+    for _, name in ipairs(names) do
+        if C_Texture.GetAtlasInfo(name) then return name end
+    end
+    return nil
+end
+
+-- A quest in the log, as the game's map draws it: the round "..." while in progress, the "?" once ready to turn in
+-- (the atlases, or the classic gossip icons where the client lacks them).
+local QUEST_ICONS = {
+    ready = { atlas = { "QuestTurnin", "quest-turnin" }, file = "Interface\\GossipFrame\\ActiveQuestIcon" },
+    progress = { atlas = { "QuestIncomplete", "quest-incomplete" }, file = "Interface\\GossipFrame\\IncompleteQuestIcon" },
+}
+local function questIcon(ready)
+    local spec = QUEST_ICONS[ready and "ready" or "progress"]
+    return { atlas = atlasOf(spec.atlas), texture = spec.file, size = 18 }
+end
+
 local function pin(p, title, icon)
     if not p then return nil end
     icon.title = title
@@ -44,11 +64,7 @@ ns.LAYERS = {
                 for _, q in ipairs(ok and list or {}) do
                     local ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.questID)
                     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(q.questID)
-                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), {
-                        texture = ready and "Interface\\GossipFrame\\ActiveQuestIcon"
-                            or "Interface\\GossipFrame\\AvailableQuestIcon",
-                        size = 16, desaturated = false,
-                    })
+                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), questIcon(ready))
                 end
             end
             return out
@@ -112,7 +128,7 @@ ns.LAYERS = {
                 for _, d in ipairs(ok and list or {}) do
                     local x, y = xy(d.position)
                     out[#out + 1] = pin(x and ns.PointFromMap(map, x, y), d.name,
-                        { atlas = d.atlasName or "Dungeon", size = 18 })
+                        { atlas = d.atlasName or atlasOf({ "Dungeon" }), texture = "Interface\\Minimap\\Dungeon", size = 18 })
                 end
             end
             return out
@@ -146,7 +162,8 @@ ns.LAYERS = {
             local w = C_Map.GetUserWaypoint()
             if not (w and w.uiMapID and w.position) then return {} end
             local x, y = w.position.x, w.position.y
-            return { pin(ns.PointFromMap(w.uiMapID, x, y), L["Map pin"], { atlas = "Waypoint-MapPin-Untracked", size = 20 }) }
+            return { pin(ns.PointFromMap(w.uiMapID, x, y), L["Map pin"], { atlas = atlasOf({ "Waypoint-MapPin-Untracked" }),
+                texture = "Interface\\Minimap\\POIIcons", coords = { 0, 0.125, 0.875, 1 }, size = 20 }) }
         end,
     },
     {

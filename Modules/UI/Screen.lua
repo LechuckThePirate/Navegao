@@ -324,6 +324,7 @@ local function drawPins(w, h)
             f.title = icon.title
             f:SetSize(icon.size or 16, icon.size or 16)
             if icon.atlas and f.icon.SetAtlas then
+                f.icon:SetTexCoord(0, 1, 0, 1)
                 f.icon:SetAtlas(icon.atlas)
             else
                 f.icon:SetTexture(icon.texture)

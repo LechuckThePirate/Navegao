@@ -3,7 +3,7 @@ dofile("setupTests.lua")
 describe("Layers", function()
     local ns
     local saved = {}
-    local GLOBALS = { "C_QuestLog", "C_AreaPoiInfo", "C_EncounterJournal", "C_DeathInfo", "GetNumGroupMembers", "IsInRaid",
+    local GLOBALS = { "C_QuestLog", "C_Texture", "C_AreaPoiInfo", "C_EncounterJournal", "C_DeathInfo", "GetNumGroupMembers", "IsInRaid",
         "UnitIsUnit", "UnitClass", "GetPOITextureCoords", "GameTooltip" }
 
     before_each(function()
@@ -54,8 +54,19 @@ describe("Layers", function()
         local quest = byLayer(pins, "quests")[1]
         assert.are.equal("Boars", quest.pin.title)
         assert.are.equal(At(0.5, 0.3).x, quest.x)
-        assert.matches("ActiveQuestIcon", quest.pin.texture, 1, true) -- ready to turn in
+        assert.matches("ActiveQuestIcon", quest.pin.texture, 1, true) -- ready to turn in: the "?"
         assert.are.equal("Mill", byLayer(pins, "poi")[1].pin.atlas)
+    end)
+
+    it("quests in progress get the game's round \"...\", ready ones the \"?\", its atlases when the client has them", function()
+        _G.C_QuestLog.ReadyForTurnIn = function() return false end
+        local quest = byLayer(ns.Layers_Pins(0), "quests")[1]
+        assert.matches("IncompleteQuestIcon", quest.pin.texture, 1, true)
+        assert.is_nil(quest.pin.atlas)
+        _G.C_Texture = { GetAtlasInfo = function(name) return name == "QuestIncomplete" and {} or nil end }
+        ns.Layers_Forget()
+        quest = byLayer(ns.Layers_Pins(0), "quests")[1]
+        assert.are.equal("QuestIncomplete", quest.pin.atlas)
     end)
 
     it("shows the flight masters of the player's faction and the neutral ones, known ones in green", function()
