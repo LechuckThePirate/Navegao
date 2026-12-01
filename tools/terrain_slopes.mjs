@@ -15,7 +15,7 @@ const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimd
 const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3, CHUNK = TILE / 16, CELL = CHUNK / 8;
 const MAX_SLOPE = Math.tan(50 * Math.PI / 180); // the steepest a character walks up
-const STEEP_SHARE = 0.5;
+const STEEP_SHARE = 0.4; // (half let too many ridges through: Stonetalon's, for one)
 const DELAY_MS = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

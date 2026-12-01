@@ -187,6 +187,10 @@ function plan(from, to, opts, useGround)
             for i = #back, 1, -1 do path[#path + 1] = back[i] end
             leg.path = path
         end
+        -- a way found on the coarse grid is refined on the fine one, in a corridor round it
+        if leg.path and leg.flood and leg.flood.scale > 1 then
+            leg.path = ns.TerrainRefine(points[p[1]], points[at], leg.path) or leg.path
+        end
         leg.flood, leg.back = nil, nil
         table.insert(legs, 1, leg)
         at = p[1]

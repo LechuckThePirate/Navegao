@@ -172,5 +172,12 @@ describe("Terrain", function()
         end
         assert.is_true(around)
         assert.is_true(seconds > ns.Distance(from, to) / 7 * 1.2)
+        -- refined on the fine grid: its points are chunks' middles, not just the coarse cells' (chunk 4n + 2)
+        local fine = false
+        for _, p in ipairs(legs[1].path) do
+            local gx, gy = ns.CellOf(p.x, p.y)
+            if gx % 4 ~= 2 or gy % 4 ~= 2 then fine = true end
+        end
+        assert.is_true(fine)
     end)
 end)

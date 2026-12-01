@@ -61,9 +61,13 @@ end
 
 -- Two grids: the chunks themselves (scale 1), for near the start and the goal, and cells of COARSE x COARSE chunks
 -- (133 yards), for the long way: a whole continent is some twenty thousand of them, so a flood over it all is quick.
--- A coarse cell can't be crossed when most of its chunks can't (so a pass through it stays open), and is a road
--- when any of its chunks is.
+-- A coarse cell costs more the more of its chunks can't be crossed (MOUNTAIN times as much, all of them), so the way
+-- keeps to the valleys; it can't be crossed when most of them can't (COARSE_BLOCKED). It is
+-- a road when any of its chunks is. The coarse way is then refined on the fine grid within a corridor round it
+-- (ns.TerrainRefine).
 local COARSE = 4
+local MOUNTAIN = 6
+local COARSE_BLOCKED = 10 -- of its 16 chunks: a pass two chunks wide (67 yards) through it stays open
 
 -- What a yard of a chunk costs (nil: not crossable).
 local function chunkCost(c, gx, gy, free)
@@ -91,10 +95,10 @@ local function coarseCost(c, cx, cy)
                 road = road or ns.IsRoadCell(c, gx, gy)
             end
         end
-        if blocked * 2 > COARSE * COARSE then
+        if blocked >= COARSE_BLOCKED then
             v = false
         else
-            v = (followRoads() and not road) and OFFROAD or 1
+            v = ((followRoads() and not road) and OFFROAD or 1) * (1 + MOUNTAIN * blocked / (COARSE * COARSE))
         end
         coarseCache[k] = v
     end
@@ -157,7 +161,7 @@ end
 
 -- Floods the grid of that scale (1, the default, or "coarse") from a point, up to `reach` yards (as the cells cost
 -- them): { c, scale, cost = { [cell] = yards }, prev = { [cell] = cell } }; nil without terrain data for the continent.
-function ns.TerrainFlood(p, reach, coarse)
+function ns.TerrainFlood(p, reach, coarse, corridor)
     if not (p and ns.TerrainKnown(p.c)) then return nil end
     local c, scale = p.c, coarse and COARSE or 1
     local size = CHUNK * scale
@@ -176,7 +180,7 @@ function ns.TerrainFlood(p, reach, coarse)
             for _, st in ipairs(STEPS) do
                 local nx, ny = gx + st[1], gy + st[2]
                 local nk = key(nx, ny)
-                if not done[nk] then
+                if not done[nk] and (not corridor or corridor[nk]) then
                     local near = math.abs(nx - sx) <= free and math.abs(ny - sy) <= free
                     local unit = cellCost(c, nx, ny, near, scale)
                     if unit then
@@ -242,4 +246,29 @@ function ns.FloodPath(flood, p)
         lastDx, lastDy = dx, dy
     end
     return out
+end
+
+-- Refines a coarse way (points from a to b) on the fine grid: a flood from a kept within CORRIDOR chunks of the coarse
+-- way, so it is quick, and follows the valleys the coarse cells blur. The fine way to b, or nil when the corridor has
+-- none (then the coarse one stands).
+local CORRIDOR = 6
+function ns.TerrainRefine(a, b, path)
+    if not (a and b and a.c == b.c and ns.TerrainKnown(a.c)) then return nil end
+    local corridor = {}
+    local points = { a }
+    for _, p in ipairs(path or {}) do points[#points + 1] = p end
+    points[#points + 1] = b
+    for i = 2, #points do
+        local x1, y1 = ns.CellOf(points[i - 1].x, points[i - 1].y)
+        local x2, y2 = ns.CellOf(points[i].x, points[i].y)
+        local n = math.max(math.abs(x2 - x1), math.abs(y2 - y1), 1)
+        for s = 0, n do
+            local cx, cy = math.floor(x1 + (x2 - x1) * s / n + 0.5), math.floor(y1 + (y2 - y1) * s / n + 0.5)
+            for dy = -CORRIDOR, CORRIDOR do
+                for dx = -CORRIDOR, CORRIDOR do corridor[key(cx + dx, cy + dy)] = true end
+            end
+        end
+    end
+    local flood = ns.TerrainFlood(a, math.huge, false, corridor)
+    return ns.FloodPath(flood, b)
 end
