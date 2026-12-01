@@ -73,6 +73,11 @@ local function create()
             ns.Route_Add(p)
         end
     end)
+    panel.screen = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    panel.screen:SetSize(70, 20)
+    panel.screen:SetText(L["Screen"])
+    panel.screen:SetPoint("TOPRIGHT", -30, -8)
+    panel.screen:SetScript("OnClick", function() ns.Screen_Toggle() end)
     panel:Hide()
 end
 

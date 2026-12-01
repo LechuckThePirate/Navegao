@@ -12,6 +12,9 @@ hearthstone included, through as many stops as you like, in the order you choose
 - **An arrow that follows the route**, not a straight line to the end: to the flight master, then from the landing on.
   With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, TomTom's arrow is given each leg instead.
 - **The route on the world map**: on foot in gold, flights in blue through every stop, the hearthstone in violet.
+- **The screen** (`/navegao screen`): the sat-nav's own map, drawn from the game's minimap tiles, with the route, your
+  stops, your known flight masters and what to do next. It follows you, north up or turning with you, and can be
+  dragged and zoomed to look around; Alt-click it to add a stop.
 
 Works on its own, and inside [Completao!!](https://github.com/LechuckThePirate/Completao).
 
@@ -20,6 +23,7 @@ Works on its own, and inside [Completao!!](https://github.com/LechuckThePirate/C
 | Command | |
 |---|---|
 | `/navegao` (`/ngo`) | show or hide the route window |
+| `/navegao screen` | show or hide the screen (the sat-nav's map) |
 | `/navegao add <x> <y> [name]` | add a stop on the map you are on |
 | `/navegao clear` | clear the route |
 | `/navegao arrow own\|tomtom` | which arrow to use |
@@ -33,14 +37,15 @@ if NavegaoAPI then
     NavegaoAPI.Clear()
     NavegaoAPI.GetStops()                          -- { { title = ... }, ... }
     NavegaoAPI.IsNavigating()
-    NavegaoAPI.ShowPanel()
+    NavegaoAPI.ShowPanel()                         -- the route window
+    NavegaoAPI.ShowScreen()                        -- the sat-nav's map
 end
 ```
 
 ## Still to come
 
 Boats, zeppelins and the tram (another continent is reached only with the hearthstone for now), roads and mountain
-passes (walking is a straight line today), and a map of its own to pan and zoom, classic or built from the minimap.
+passes (walking is a straight line today), and a classic (world map) view for the screen.
 
 ## License
 

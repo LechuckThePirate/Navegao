@@ -80,3 +80,11 @@ function ns.FormatTime(seconds)
     if minutes < 60 then return ("%d min"):format(minutes) end
     return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
 end
+
+-- A name for a point: the zone it is in and where on its map, "Elwynn Forest (42, 65)".
+function ns.PointTitle(p)
+    local map, x, y = ns.MapFromPoint(p)
+    local info = map and C_Map.GetMapInfo(map)
+    if not (info and x) then return ns.L["Map"] end
+    return ("%s (%.0f, %.0f)"):format(info.name, x * 100, y * 100)
+end

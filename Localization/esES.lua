@@ -35,4 +35,12 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["stop"] = "parada",
     ["the next stop"] = "la siguiente parada",
     ["which arrow to use"] = "qué flecha usar",
+    ["show or hide the screen (the sat-nav's map)"] = "muestra u oculta la pantalla (el mapa del navegador)",
+    ["Screen"] = "Pantalla",
+    ["Route"] = "Ruta",
+    ["Center"] = "Centrar",
+    ["North up"] = "Norte arriba",
+    ["Heading up"] = "Rumbo arriba",
+    ["No position here."] = "Aquí no hay posición.",
+    ["No route. Alt-click the map to add a stop."] = "Sin ruta. Alt+clic en el mapa para añadir una parada.",
 })

@@ -30,6 +30,11 @@ describe("Data", function()
         end
     end)
 
+    it("has the minimap tiles of both continents, by FileDataID", function()
+        assert.are.equal(204493, ns.MINIMAP_TILES[0][32 * 100 + 48]) -- azeroth/map32_48, Elwynn
+        assert.are.equal(208332, ns.MINIMAP_TILES[1][40 * 100 + 28]) -- kalimdor/map40_28, Orgrimmar
+    end)
+
     it("knows the capitals' masters and whose they are", function()
         local org, sw = ns.TAXI_NODES[23], ns.TAXI_NODES[2]
         assert.are.equal("Orgrimmar, Durotar", org[6])

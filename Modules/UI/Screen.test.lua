@@ -1,0 +1,174 @@
+dofile("setupTests.lua")
+
+describe("Screen", function()
+    local ns
+    local T = 1600 / 3
+
+    before_each(function()
+        WowMock.Reset()
+        ns = NewNavegao(0.5, 0.5)
+        -- tiles around Testland's middle (world x = -1000, y = -1000 is tile 33, 33)
+        ns.MINIMAP_TILES = { [0] = {} }
+        for tx = 31, 36 do
+            for ty = 31, 36 do ns.MINIMAP_TILES[0][tx * 100 + ty] = 500000 + tx * 100 + ty end
+        end
+    end)
+
+    local function open(w, h)
+        SlashCmdList.NAVEGAO("screen")
+        local s = ns.Screen_Frame()
+        s.map:SetSize(w or 400, h or 400)
+        ns.Screen_Update()
+        return s
+    end
+
+    local function shownTiles(s)
+        return WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map and f.fileID and f:IsShown() end)
+    end
+
+    describe("geometry", function()
+        it("finds the tile of a world point as the game's files name them", function()
+            assert.are.same({ 40, 28 }, { ns.TileOf(1801, -4330.4) }) -- Orgrimmar: kalimdor/map40_28
+            local x, y = ns.TileCorner(40, 28)
+            assert.near(32 - 28, x / T, 1e-9)
+            assert.near(32 - 40, y / T, 1e-9)
+        end)
+
+        it("north up: north is up and east is right on the screen", function()
+            local view = { x = 0, y = 0, scale = 2, angle = 0 }
+            assert.are.same({ 0, 20 }, { ns.ViewToScreen(view, 10, 0) })  -- 10 yards north
+            assert.are.same({ 20, 0 }, { ns.ViewToScreen(view, 0, -10) }) -- 10 yards east (west is +y)
+        end)
+
+        it("heading up: facing west, west is up", function()
+            local view = { x = 0, y = 0, scale = 1, angle = -math.pi / 2 }
+            local sx, sy = ns.ViewToScreen(view, 0, 10) -- 10 yards west
+            assert.near(0, sx, 1e-9)
+            assert.near(10, sy, 1e-9)
+        end)
+
+        it("goes back from the screen to the world", function()
+            local view = { x = 120, y = -300, scale = 0.7, angle = 0.4 }
+            local sx, sy = ns.ViewToScreen(view, 300, 50)
+            local x, y = ns.ViewToWorld(view, sx, sy)
+            assert.near(300, x, 1e-6)
+            assert.near(50, y, 1e-6)
+        end)
+
+        it("asks for the tiles that cover the window's diagonal", function()
+            local view = { x = -1000, y = -1000, scale = 400 / 1200, angle = 0 }
+            local x1, x2, y1, y2 = ns.TilesInView(view, 400, 400)
+            assert.are.same({ 32, 35, 32, 35 }, { x1, x2, y1, y2 }) -- 848 yards around (-1000, -1000)
+        end)
+    end)
+
+    it("/navegao screen opens and closes it, and it comes back after a reload if it was open", function()
+        local s = open()
+        assert.is_true(s:IsShown())
+        assert.is_true(NavegaoCharDB.options.screenShown)
+        local saved = NavegaoCharDB
+        local ns2 = LoadAddon()
+        TestTaxi(ns2)
+        StartAddon(ns2, nil, saved)
+        assert.is_true(ns2.Screen_Frame():IsShown())
+        SlashCmdList.NAVEGAO("screen")
+        assert.is_false(ns2.Screen_Frame():IsShown())
+    end)
+
+    it("draws the minimap tiles around the player, each loaded by its id and placed where it belongs", function()
+        local s = open()
+        local tiles = shownTiles(s)
+        assert.is_true(#tiles >= 9)
+        local mine = WowMock.Find(function(f) return f.fileID == 500000 + 33 * 100 + 33 and f:IsShown() end)
+        assert.are.equal(500000 + 3333, mine._set.SetTexture[1])
+        -- tile 33_33's center is at world (-800, -800): 200 yards north and 200 west of the player
+        local scale = ns.Screen_View().scale
+        local p = mine._set.SetPoint
+        assert.near(-200 * scale, p[4], 1e-6)
+        assert.near(200 * scale, p[5], 1e-6)
+    end)
+
+    it("reuses the tiles' textures as the player moves", function()
+        local s = open()
+        local before = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map end)
+        StandAt(0.9, 0.9)
+        ns.Screen_Update()
+        local after = #WowMock.FindAll(function(f) return f._kind == "Texture" and f._parent == s.map end)
+        assert.is_true(after - before <= 12)
+    end)
+
+    it("shows the route, the stops and what to do now", function()
+        local stop = At(0.5, 0.3)
+        stop.title = "North"
+        ns.Route_Add(stop)
+        local s = open()
+        local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
+        assert.are.equal(1, #lines)
+        assert.are.equal("Go to North", s.banner.text._text)
+        assert.are.equal("400 yd", s.banner.dist._text)
+        assert.matches("About", s.bar.eta._text, 1, true)
+        local marks = WowMock.FindAll(function(f) return f.num and f._parent == s.overlay and f:IsShown() end)
+        assert.are.equal(1, #marks)
+    end)
+
+    it("zooms with the wheel, within bounds", function()
+        local s = open()
+        local scale = ns.Screen_View().scale
+        s.map._scripts.OnMouseWheel(s.map, 1)
+        assert.near(scale * 1.25, ns.Screen_View().scale, 1e-9)
+        for _ = 1, 40 do s.map._scripts.OnMouseWheel(s.map, 1) end
+        assert.near(400 / 150, ns.Screen_View().scale, 1e-9)
+        for _ = 1, 80 do s.map._scripts.OnMouseWheel(s.map, -1) end
+        assert.near(400 / 9000, ns.Screen_View().scale, 1e-9)
+    end)
+
+    it("dragging stops following; Center follows again", function()
+        local s = open()
+        WowMock.cursor = { 100, 100 }
+        s.map._scripts.OnMouseDown(s.map, "LeftButton")
+        WowMock.cursor = { 140, 100 }
+        Elapse(0.05)
+        assert.is_false(ns.Screen_IsFollowing())
+        assert.is_true(s.bar.center:IsShown())
+        local view = ns.Screen_View()
+        assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- dragged right: the view moved west (+y)
+        s.map._scripts.OnMouseUp(s.map, "LeftButton")
+        StandAt(0.6, 0.6)
+        Elapse(0.05)
+        assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- exploring: the player's moves don't move it
+        s.bar.center:Click()
+        assert.is_true(ns.Screen_IsFollowing())
+        assert.are.equal(At(0.6, 0.6).y, ns.Screen_View().y)
+    end)
+
+    it("Alt-click adds a stop where clicked, named after its zone", function()
+        local s = open()
+        WowMock.alt = true
+        WowMock.cursor = { 100, 100 } -- the map's center (the simulation puts every frame's center there)
+        s.map._scripts.OnMouseDown(s.map, "LeftButton")
+        local stop = ns.Route_Stops()[1]
+        assert.are.equal("Testland (50, 50)", stop.title)
+        assert.are.equal(At(0.5, 0.5).x, stop.x)
+    end)
+
+    it("heading up turns the map with the player; the arrow then points up", function()
+        local s = open()
+        WowMock.facing = 1
+        s.bar.heading:Click()
+        ns.Screen_Update()
+        assert.are.equal(-1, ns.Screen_View().angle)
+        assert.are.equal(0, s.player.arrow._set.SetRotation[1])
+        assert.are.equal("Heading up", s.bar.heading._text)
+        s.bar.heading:Click()
+        ns.Screen_Update()
+        assert.are.equal(1, s.player.arrow._set.SetRotation[1])
+    end)
+
+    it("inside an instance it keeps the last view", function()
+        local s = open()
+        WowMock.pos = nil
+        ns.Screen_Update()
+        assert.is_true(s:IsShown())
+        assert.are.equal(At(0.5, 0.5).x, ns.Screen_View().x)
+    end)
+end)

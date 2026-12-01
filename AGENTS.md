@@ -23,6 +23,10 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Modules/Nav/Route.lua` the stops and the legs, replanned from the player's position on every change.
 - `Modules/UI/` `Arrow.lua` (own arrow / TomTom bridge), `Panel.lua` (route window), `MapOverlay.lua` (world map lines,
   Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
+- `Modules/UI/Screen.lua` the sat-nav's map: minimap tiles placed in world coordinates (tile `mapX_Y`: X grows east, Y
+  south, 533.33 yards each; `ns.TileOf`, `ns.ViewToScreen`), the route and marks on top, follow / explore, heading up.
+- `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
+  1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
 - `Data/Forever/Taxi.lua` is **generated** by `node tools/wago_taxi.mjs [--build X]` from the client's TaxiNodes,
   TaxiPath and TaxiPathNode tables at wago.tools (product `wowf`). Never hand-edit.
 

@@ -10,3 +10,6 @@
 - New: an arrow that follows the route, or TomTom's arrow fed with each leg when TomTom is installed.
 - New: the route drawn on the world map; Alt-click the map to add a stop.
 - New: `NavegaoAPI` for other addons.
+- New: the screen (`/navegao screen`), the sat-nav's own map built from the minimap tiles: the route, the stops, the
+  known flight masters and the next instruction; follows you north up or heading up, drag to explore, wheel to zoom,
+  Alt-click to add a stop.

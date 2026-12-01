@@ -8,7 +8,8 @@ local _, ns = ...
 --   NavegaoAPI.Clear()
 --   NavegaoAPI.GetStops()                      -> { { title = ... }, ... } in order
 --   NavegaoAPI.IsNavigating()                  -> whether there is a route
---   NavegaoAPI.ShowPanel()
+--   NavegaoAPI.ShowPanel()                     -- the route window
+--   NavegaoAPI.ShowScreen()                    -- the sat-nav's map
 
 local function point(mapID, x, y, title)
     if type(mapID) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return nil end
@@ -41,5 +42,8 @@ NavegaoAPI = {
     end,
     ShowPanel = function()
         if ns.char then ns.Panel_Show() end
+    end,
+    ShowScreen = function()
+        if ns.char then ns.Screen_Show() end
     end,
 }
