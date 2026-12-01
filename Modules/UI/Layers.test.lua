@@ -98,6 +98,25 @@ describe("Layers", function()
         assert.are.equal("Boars", GameTooltip._text)
     end)
 
+    it("zoomed far out, only the flight masters keep their pins", function()
+        SlashCmdList.NAVEGAO("")
+        local s = ns.Screen_Frame()
+        s.map:SetSize(400, 400)
+        ns.Screen_View().scale = 400 / 1200
+        ns.Screen_Update()
+        local function shown(key)
+            return #WowMock.FindAll(function(f) return f.layer == key and f:IsShown() end)
+        end
+        assert.are.equal(1, shown("quests"))
+        assert.is_true(shown("taxi") > 0)
+        ns.Screen_View().scale = 400 / 9000
+        ns.Layers_Forget()
+        ns.Screen_Update()
+        assert.are.equal(0, shown("quests"))
+        assert.are.equal(0, shown("poi"))
+        assert.is_true(shown("taxi") > 0)
+    end)
+
     it("the Show drop-down turns layers on and off, greying out what this client lacks", function()
         SlashCmdList.NAVEGAO("")
         local s = ns.Screen_Frame()

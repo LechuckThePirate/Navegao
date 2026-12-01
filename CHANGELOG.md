@@ -14,4 +14,5 @@
   zoom; follows you north up or heading up, drag to explore, zoom with no
   limit, Alt-click to add a stop.
 - New: the "Show" drop-down puts on Navegao's map what the game's map shows: quests in your log, flight masters,
-  points of interest, dungeon entrances, your group, the map pin and your corpse.
+  points of interest, dungeon entrances, your group, the map pin and your corpse; zoomed far out (more than 8000
+  yards across) only the flight masters stay.

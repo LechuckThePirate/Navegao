@@ -20,6 +20,8 @@ local TITLE_H = 26
 local MIN_SPAN, MAX_SPAN = 150, 120000 -- yards across the map, zoomed in and out the most
 local DEFAULT_SPAN = 1200
 local BACKGROUND = { 0.05, 0.08, 0.12 }
+-- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
+local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 } }
 
 -- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
@@ -306,7 +308,7 @@ end
 local function drawPins(w, h)
     local n = 0
     for _, c in ipairs(continentsInView(w, h)) do
-        for _, p in ipairs(ns.Layers_Pins(c)) do
+        for _, p in ipairs(ns.Layers_Pins(c, w / view.scale > FAR_PINS_SPAN and FAR_PINS or nil)) do
             n = n + 1
             local f = pinFrame(n)
             local icon = p.pin

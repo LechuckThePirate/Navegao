@@ -184,12 +184,12 @@ function ns.Layers_Forget()
     cache = {}
 end
 
--- Every pin of the layers that are on, for continent c.
-function ns.Layers_Pins(c)
+-- Every pin of the layers that are on, for continent c; with `only` ({ [key] = true }), just those layers'.
+function ns.Layers_Pins(c, only)
     local out = {}
     local now = GetTime()
     for _, layer in ipairs(ns.LAYERS) do
-        if ns.LayerOn(layer.key) and layer.available() then
+        if ns.LayerOn(layer.key) and (not only or only[layer.key]) and layer.available() then
             local entry = cache[layer.key]
             if not (entry and entry.c == c and now - entry.at < CACHE_SECONDS) then
                 local ok, pins = pcall(layer.collect, c)
