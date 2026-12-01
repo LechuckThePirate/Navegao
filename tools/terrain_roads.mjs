@@ -4,8 +4,9 @@
 // (ROAD_TEXTURES) make a mask, and the chunks the mask runs through are the road chunks (the grid the planner walks). Node 18+.
 //
 //   node tools/terrain_roads.mjs fetch [--continent 0|1]    downloads each tile's _tex0.adt from wago.tools (one a
-//                                                            second), keeps only its road mask, deletes the file;
-//                                                            resumes where it stopped (tools/local/terrain/)
+//                                                            second), keeps the masks of its CANDIDATES textures
+//                                                            (tools/local/terrain/<continent>_tex/), deletes the file;
+//                                                            resumes where it stopped
 //   node tools/terrain_roads.mjs build [--picture]           Data/Forever/RoadGrid.lua from the masks (and a picture
 //                                                            of the roads per continent, tools/local/terrain/roads_<c>.png)
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -17,7 +18,12 @@ const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3;
 const PX = 8;          // mask pixels a chunk side: 4.2 yards a pixel, 128 a tile side
 const THRESHOLD = 110; // alpha (0-255) a road texture needs to count
-const ROAD_TEXTURES = /cobblestone(base|2)?_s|road/;
+// The textures roads and trails are painted with: named so, the cobblestones, the trodden dirt Kalimdor's trails share
+// ("footprints") and Stonetalon's trail sand (checked by eye: thin lines that branch, tools/local/trail_finder.mjs).
+const ROAD_TEXTURES = /cobblestone(base|2)?_s|road|footprint|stonetalonsand/;
+// The textures each tile keeps a mask of (tools/local/terrain/<continent>_tex/), so trying another as a road needs no
+// new download: every kind of road, path, dirt, sand, gravel, mud...
+const CANDIDATES = /road|cobble|brick|street|path|footprint|dirt|sand|gravel|smooth|mud|track/;
 const DELAY_MS = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(CACHE, { recursive: true });
@@ -72,17 +78,19 @@ async function nameOf(fdid) {
     return name;
 }
 
-// A tile's road mask: (16 * PX)^2 bytes, 1 where a road texture is painted strongly enough.
-async function maskOf(buf) {
+// A tile's masks of every candidate texture: { name: base64 of (16 * PX)^2 bits }, the ones painted somewhere only.
+async function candidatesOf(buf) {
     const tex = parseTex0(buf);
     const side = 16 * PX, B = 64 / PX;
-    const mask = new Uint8Array(side * side);
-    const isRoad = [];
-    for (let k = 0; k < tex.textures.length; k++) isRoad[k] = ROAD_TEXTURES.test(await nameOf(tex.textures[k]));
+    const masks = {};
+    const nameAt = [];
+    for (let k = 0; k < tex.textures.length; k++) nameAt[k] = await nameOf(tex.textures[k]);
     tex.chunks.forEach((ch, i) => {
         const row = Math.floor(i / 16), col = i % 16;
         ch.layers.forEach((l, li) => {
-            if (!isRoad[l.tex]) return;
+            const name = nameAt[l.tex];
+            if (!name || !CANDIDATES.test(name)) return;
+            const m = masks[name] || (masks[name] = new Uint8Array(side * side));
             for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) {
                 let a = 255;
                 if (li > 0) {
@@ -90,29 +98,46 @@ async function maskOf(buf) {
                     if (l.alpha) for (let dy = 0; dy < B; dy++) for (let dx = 0; dx < B; dx++) a += l.alpha[(py * B + dy) * 64 + px * B + dx];
                     a /= B * B;
                 }
-                if (a > THRESHOLD) mask[(row * PX + py) * side + col * PX + px] = 1;
+                if (a > THRESHOLD) m[(row * PX + py) * side + col * PX + px] = 1;
             }
         });
     });
+    const out = {};
+    for (const [name, m] of Object.entries(masks)) {
+        if (!m.some((v) => v)) continue;
+        const bits = Buffer.alloc(m.length / 8);
+        for (let i = 0; i < m.length; i++) if (m[i]) bits[i >> 3] |= 1 << (i & 7);
+        out[name] = bits.toString("base64");
+    }
+    return out;
+}
+
+// A tile's road mask from its kept candidate masks: those of the road textures, put together.
+function roadMaskOf(candidates) {
+    const side = 16 * PX;
+    const mask = new Uint8Array(side * side);
+    for (const [name, b64] of Object.entries(candidates)) {
+        if (!ROAD_TEXTURES.test(name)) continue;
+        const bits = Buffer.from(b64, "base64");
+        for (let i = 0; i < mask.length; i++) if (bits[i >> 3] & (1 << (i & 7))) mask[i] = 1;
+    }
     return mask;
 }
 
 async function fetchContinent(c) {
-    const dir = `${CACHE}/${CONTINENTS[c].folder}`;
+    const dir = `${CACHE}/${CONTINENTS[c].folder}_tex`;
     mkdirSync(dir, { recursive: true });
     const tiles = await tilesOf(c);
     let done = 0;
     for (const t of tiles) {
-        const out = `${dir}/${t.x}_${t.y}.mask`;
+        const out = `${dir}/${t.x}_${t.y}.json`;
         done++;
         if (existsSync(out)) continue;
         const buf = await download(t.tex0);
         await sleep(DELAY_MS);
-        const mask = buf ? await maskOf(buf) : new Uint8Array(0);
-        writeFileSync(out, mask);
-        let roads = 0;
-        for (const v of mask) roads += v;
-        console.log(`${CONTINENTS[c].folder} ${done}/${tiles.length} ${t.x}_${t.y} ${roads} road px`);
+        const candidates = buf ? await candidatesOf(buf) : {};
+        writeFileSync(out, JSON.stringify(candidates));
+        console.log(`${CONTINENTS[c].folder} ${done}/${tiles.length} ${t.x}_${t.y} ${Object.keys(candidates).length} textures`);
     }
 }
 
@@ -137,12 +162,19 @@ if (cmd === "fetch") {
     out.push("-- the first of them; a chunk is 33.3 yards, a road runs through it where its bit is set) }");
     out.push("ns.ROAD_GRID = {");
     for (const c of only) {
-        const dir = `${CACHE}/${CONTINENTS[c].folder}`;
-        const tiles = (existsSync(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith(".mask")).map((n) => {
+        // each tile's road mask: from its candidate masks when kept, else from the road mask of the first download
+        const dir = `${CACHE}/${CONTINENTS[c].folder}`, texDir = `${dir}_tex`;
+        const byTile = new Map();
+        for (const n of existsSync(dir) ? readdirSync(dir) : []) {
             const m = n.match(/^(\d+)_(\d+)\.mask$/);
-            return { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) };
-        }).filter((t) => t.data.some((v) => v)); // only tiles with a road: outside the box, none (and far-off islands
-                                                  // of the developers' don't stretch it)
+            if (m) byTile.set(`${m[1]}_${m[2]}`, { x: +m[1], y: +m[2], data: readFileSync(`${dir}/${n}`) });
+        }
+        for (const n of existsSync(texDir) ? readdirSync(texDir) : []) {
+            const m = n.match(/^(\d+)_(\d+)\.json$/);
+            if (m) byTile.set(`${m[1]}_${m[2]}`, { x: +m[1], y: +m[2], data: roadMaskOf(JSON.parse(readFileSync(`${texDir}/${n}`, "utf8"))) });
+        }
+        const tiles = [...byTile.values()].filter((t) => t.data.some((v) => v)); // only tiles with a road: outside the
+        // box, none (and far-off islands of the developers' don't stretch it)
         if (tiles.length === 0) continue; // nothing fetched yet (the build works on what has been, so far)
         const minX = Math.min(...tiles.map((t) => t.x)), minY = Math.min(...tiles.map((t) => t.y));
         const maxX = Math.max(...tiles.map((t) => t.x)), maxY = Math.max(...tiles.map((t) => t.y));
