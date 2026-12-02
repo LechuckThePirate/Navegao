@@ -10,7 +10,7 @@ local _, ns = ...
 local TILE = 1600 / 3
 local CHUNK = TILE / 16
 local ORIGIN = 32 * TILE
-local OFFROAD = 1.3     -- off the roads, a yard counts this much (with "Follow roads")
+local OFFROAD = 1.5     -- off the roads, a yard counts this much (with "Follow roads")
 local ROUGH = 3         -- over rough ground (a thin cliff band, a steep hillside: ns.ROUGH), a yard counts this much
 local FREE_RADIUS = 2   -- cells round each end that are always crossable
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -365,8 +365,55 @@ function ns.FloodCost(flood, p)
     return cost
 end
 
--- The way from the flood's start to a point: the cells' middles between them, the straight runs left out (a point
--- is kept only where the way turns). nil when not reached.
+-- Whether one can walk straight from the middle of cell a to that of cell b (fine grid) for no more than `budget`
+-- yards as the cells cost them: every cell the line passes over crossable (a 4-connected run of them: no corner
+-- cut), every step between two of them one the ways out let (ns.EXITS). Cells within FREE_RADIUS of (fx, fy) are free.
+local function straightWalk(c, ax, ay, bx, by, budget, fx, fy, roads, mountains)
+    local useWays = mountains and ns.EXITS ~= nil and ns.EXITS[c] ~= nil
+    local function unitOf(gx, gy)
+        local free = math.abs(gx - fx) <= FREE_RADIUS and math.abs(gy - fy) <= FREE_RADIUS
+        return chunkCost(c, gx, gy, free, roads, mountains)
+    end
+    local function stepOK(px, py, qx, qy)
+        if not useWays then return true end
+        local i = straight(qx - px, qy - py)
+        local a, b = ns.ChunkExits(c, px, py), ns.ChunkExits(c, qx, qy)
+        return (not a or math.floor(a / BIT[i]) % 2 == 1) and (not b or math.floor(b / BIT[BACK[i]]) % 2 == 1)
+    end
+    local dx, dy = bx - ax, by - ay
+    local n = (math.abs(dx) + math.abs(dy)) * 2
+    local sum, count = 0, 0
+    local px, py = ax, ay
+    for s = 1, n do
+        local qx = math.floor(ax + 0.5 + dx * s / n)
+        local qy = math.floor(ay + 0.5 + dy * s / n)
+        if qx ~= px or qy ~= py then
+            if qx ~= px and qy ~= py then -- a diagonal: through one of the two cells beside it
+                local ux, uy = unitOf(qx, py), unitOf(px, qy)
+                if ux and stepOK(px, py, qx, py) and stepOK(qx, py, qx, qy) then
+                    sum, count = sum + ux, count + 1
+                elseif uy and stepOK(px, py, px, qy) and stepOK(px, qy, qx, qy) then
+                    sum, count = sum + uy, count + 1
+                else
+                    return false
+                end
+            elseif not stepOK(px, py, qx, qy) then
+                return false
+            end
+            local u = unitOf(qx, qy)
+            if not u then return false end
+            sum, count = sum + u, count + 1
+            px, py = qx, qy
+        end
+    end
+    local yards = math.sqrt(dx * dx + dy * dy) * CHUNK
+    return yards * (count > 0 and sum / count or 1) <= budget + 1
+end
+
+-- The way from the flood's start to a point: the cells' middles between them where the way turns. On the fine grid
+-- the way is pulled straight wherever a straight line costs no more (see straightWalk): the flood steps in 8
+-- directions only, so a road or a valley at another angle would otherwise come out as a zigzag of chunks. nil when
+-- not reached.
 function ns.FloodPath(flood, p)
     local k = landing(flood, p)
     if not k then return nil end
@@ -374,6 +421,31 @@ function ns.FloodPath(flood, p)
     while k do
         table.insert(cells, 1, k)
         k = flood.prev[k]
+    end
+    if flood.scale == 1 then
+        local roads, mountains = followRoads(), avoidMountains()
+        local fx, fy = cellAt(flood.x, flood.y, 1)
+        local out, i = {}, 1
+        while i < #cells do
+            local ax, ay = unkey(cells[i])
+            local best = i + 1
+            for j = i + 2, #cells do
+                local bx, by = unkey(cells[j])
+                local budget = flood.cost[cells[j]] - flood.cost[cells[i]]
+                if straightWalk(flood.c, ax, ay, bx, by, budget, fx, fy, roads, mountains) then
+                    best = j
+                elseif j - best > 6 then
+                    break -- (long past the last straight run: no use looking farther)
+                end
+            end
+            i = best
+            if i < #cells then
+                local gx, gy = unkey(cells[i])
+                local x, y = centerAt(gx, gy, 1)
+                out[#out + 1] = ns.Point(flood.c, x, y)
+            end
+        end
+        return out
     end
     local out = {}
     local lastDx, lastDy

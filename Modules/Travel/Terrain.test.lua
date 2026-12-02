@@ -155,6 +155,16 @@ describe("Terrain", function()
         assert.is_true(goesRound(ns.Plan(ns.PlayerPoint(), At(0.8, 0.3))))
     end)
 
+    it("pulls the way straight where nothing is in it: no zigzag of chunks at an angle the grid hasn't", function()
+        ns.STEEP = { [0] = grid({ { 575, 575 } }) } -- terrain known, nothing in the way
+        local legs = ns.Plan(ns.PlayerPoint(), At(0.8, 0.45))
+        assert.are.same({}, legs[1].path or {})
+        -- round the wall: straight to its end and on, a turn or two, not a staircase
+        wall()
+        local path = ns.Plan(ns.PlayerPoint(), At(0.8, 0.45))[1].path
+        assert.is_true(#path >= 1 and #path <= 3)
+    end)
+
     it("a goal shut in by cliffs is still reached, in a straight line", function()
         local cells = {}
         local gx, gy = ns.CellOf(At(0.8, 0.3).x, At(0.8, 0.3).y)
