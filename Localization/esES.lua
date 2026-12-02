@@ -70,4 +70,10 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["North up"] = "Norte arriba",
     ["Heading up"] = "Rumbo arriba",
     ["No route. Alt-click the map to add a stop."] = "Sin ruta. Alt+clic en el mapa para añadir una parada.",
+    ["Left-click: show or hide the window"] = "Clic izquierdo: mostrar u ocultar la ventana",
+    ["Right-click: options"] = "Clic derecho: opciones",
+    ["Drag: move"] = "Arrastrar: mover",
+    ["show or hide the minimap button"] = "mostrar u ocultar el botón del minimapa",
+    ["Minimap button shown."] = "Botón del minimapa visible.",
+    ["Minimap button hidden."] = "Botón del minimapa oculto.",
 })

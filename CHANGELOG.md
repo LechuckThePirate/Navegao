@@ -16,6 +16,8 @@
   the way. The route is checked again every few seconds without stalling the game.
 - New: flights drawn the way they really fly; the Options drop-down (follow roads, avoid mountains, smart zoom,
   TomTom's arrow).
+- New: Navegao's icon, and a minimap button: click to show or hide the window, right-click for the options, drag
+  to move it; `/navegao minimap` hides or shows it.
 - New: `NavegaoAPI` for other addons.
 - New: Navegao's window (`/navegao`): its own map on top and the route under it (what to do now, the time left, the
   legs, the stops to reorder or remove). The map shows both continents side by side, from the minimap tiles at any

@@ -32,7 +32,9 @@ local function set(o, on)
 end
 
 local menu
-function ns.Options_Menu(anchor)
+-- Opens (or closes) the drop-down under `anchor`, its left edges lined up, or its right ones with `alignRight` (the
+-- minimap button, by the screen's right edge).
+function ns.Options_Menu(anchor, alignRight)
     if not menu then
         menu = CreateFrame("Frame", "NavegaoOptionsMenu", UIParent, "BackdropTemplate")
         menu:SetFrameStrata("DIALOG")
@@ -70,7 +72,11 @@ function ns.Options_Menu(anchor)
         check.label:SetText(check.option.label .. (available and "" or ("  |cff777777(" .. L["not installed"] .. ")|r")))
     end
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    if alignRight then
+        menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+    else
+        menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    end
     menu:Show()
 end
 

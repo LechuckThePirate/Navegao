@@ -8,6 +8,7 @@
 ## SavedVariables: NavegaoDB
 ## SavedVariablesPerCharacter: NavegaoCharDB
 ## OptionalDeps: TomTom
+## IconTexture: Interface\AddOns\Navegao\Icons\Navegao.png
 ## X-Category: Map
 
 Localization\Locale.lua
@@ -31,6 +32,7 @@ Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
 Modules\UI\Layers.lua
 Modules\UI\Options.lua
+Modules\UI\MinimapButton.lua
 Modules\UI\DrawnMap.lua
 Modules\UI\Screen.lua
 Modules\API\API.lua

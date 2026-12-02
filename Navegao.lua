@@ -34,6 +34,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         ns.Map_Hook()
         ns.Route_Replan()
         ns.Screen_Restore()
+        ns.Minimap_Init()
     elseif event == "TAXIMAP_OPENED" then
         ns.Taxi_MapOpened()
     elseif event == "CHAT_MSG_SYSTEM" then
@@ -49,6 +50,7 @@ local function help()
     print("  /navegao add <x> <y> [name]  -  " .. L["add a stop on the map you are on"])
     print("  /navegao clear  -  " .. L["clear the route"])
     print("  /navegao arrow own|tomtom  -  " .. L["which arrow to use"])
+    print("  /navegao minimap  -  " .. L["show or hide the minimap button"])
     print("  " .. L["Alt-click the world map to add a stop."])
 end
 
@@ -76,6 +78,8 @@ SlashCmdList.NAVEGAO = function(msg)
         else
             print2(L["Usage: /navegao add <x> <y> [name], with the coordinates of the map you are on."])
         end
+    elseif cmd == "minimap" then
+        print2(ns.Minimap_Toggle() and L["Minimap button shown."] or L["Minimap button hidden."])
     elseif cmd == "arrow" and (rest == "own" or rest == "tomtom") then
         ns.SetOption("arrow", rest)
         ns.Arrow_Refresh(ns.Route())
