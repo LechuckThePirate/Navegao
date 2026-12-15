@@ -127,6 +127,19 @@ describe("Screen", function()
         assert.near(400 / 120000, ns.Screen_View().scale, 1e-9) -- the whole world
     end)
 
+    it("the route section's map button fits the whole route in the map, and stops following", function()
+        ns.Route_Add(At(0.5, 0.1)) -- 800 yards north
+        ns.Route_Add(At(0.1, 0.1)) -- then 800 west
+        local s = open()
+        ns.Panel_Frame().overview:Click()
+        local view = ns.Screen_View()
+        assert.is_false(ns.Screen_IsFollowing())
+        assert.near((400 - 80) / (800 * 1.2), view.scale, 1e-6) -- clear of the buttons down each side
+        assert.near(At(0.3, 0.3).x, view.x, 1e-6) -- the middle of the player and both stops
+        assert.near(At(0.3, 0.3).y, view.y, 1e-6)
+        assert.is_true(s.controls.center:IsEnabled())
+    end)
+
     it("dragging stops following; Center follows again", function()
         local s = open()
         WowMock.cursor = { 100, 100 }
@@ -134,7 +147,7 @@ describe("Screen", function()
         WowMock.cursor = { 140, 100 }
         Elapse(0.05)
         assert.is_false(ns.Screen_IsFollowing())
-        assert.is_true(s.controls.center:IsShown())
+        assert.is_true(s.controls.center:IsEnabled())
         local view = ns.Screen_View()
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- dragged right: the view moved west (+y)
         s.map._scripts.OnMouseUp(s.map, "LeftButton")
@@ -143,6 +156,7 @@ describe("Screen", function()
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- exploring: the player's moves don't move it
         s.controls.center:Click()
         assert.is_true(ns.Screen_IsFollowing())
+        assert.is_false(s.controls.center:IsEnabled()) -- following: nothing to center
         assert.are.equal(At(0.6, 0.6).y, ns.Screen_View().y)
     end)
 
@@ -163,7 +177,8 @@ describe("Screen", function()
         ns.Screen_Update()
         assert.are.equal(-1, ns.Screen_View().angle)
         assert.are.equal(0, s.player.arrow._set.SetRotation[1])
-        assert.are.equal("Heading up", s.controls.heading._text)
+        assert.are.equal("Heading up", s.controls.heading.tip)
+        assert.are.equal("Interface\\Minimap\\MinimapArrow", s.controls.heading.iconSpec.texture)
         s.controls.heading:Click()
         ns.Screen_Update()
         assert.are.equal(1, s.player.arrow._set.SetRotation[1])
@@ -193,7 +208,6 @@ describe("Screen", function()
             ns.MINIMAP_TILES[1] = { [3333] = 777 }
             local s = open()
             local kx, ky = ns.ToAtlas(At(0.5, 0.5, 1))
-            s.controls.center:Hide()
             WowMock.cursor = { 0, 0 }
             s.map._scripts.OnMouseDown(s.map, "LeftButton")
             -- drag the view all the way to Kalimdor
@@ -256,7 +270,9 @@ describe("Screen", function()
             for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
             assert.are.equal(0, ns.Screen_View().angle)
             assert.are.equal(1, s.player.arrow._set.SetRotation[1])
+            assert.matches("zoomed in closer", s.controls.heading.tipLine, 1, true)
         end)
+
     end)
 
     describe("zoom", function()
@@ -311,7 +327,7 @@ describe("Screen", function()
             assert.near(200 - 30, sx, 1e-6) -- 30 px inside the edge
             assert.near(0, sy, 1e-6)
             assert.is_false(ns.Screen_IsFollowing())
-            assert.is_true(ns.Screen_Frame().controls.center:IsShown())
+            assert.is_true(ns.Screen_Frame().controls.center:IsEnabled())
         end)
 
         it("leaves the map alone when the stop is in sight", function()
@@ -366,8 +382,22 @@ describe("Screen", function()
             assert.near(600, span(), 1e-3)                   -- 400 yards, half as much again round them
             assert.near(At(0.5, 0.4).x, ns.Screen_View().x, 1e-3) -- 200 yards north of the player
             assert.near(At(0.5, 0.5).y, ns.Screen_View().y, 1e-6)
-            assert.matches("Auto", s.controls.auto._text, 1, true)
-            assert.matches("33ff33", s.controls.auto._text, 1, true) -- green: on
+            assert.are.equal("on", s.controls.auto.state)
+            assert.are.equal("Smart zoom", s.controls.auto.tip)
+        end)
+
+        it("heading up, a long leg is framed near enough for the map to turn", function()
+            ns.SetOption("headingUp", true)
+            WowMock.facing = 1
+            for tx = 25, 45 do -- land all the way
+                for ty = 25, 45 do ns.MINIMAP_TILES[0][tx * 100 + ty] = 500000 + tx * 100 + ty end
+            end
+            local s = openSmart()
+            ns.Route_Set({ c = 0, x = -4000, y = -1000, title = "Far" }) -- 3000 yards south
+            settle()
+            assert.near(4000, span(), 1)
+            assert.are.equal(-1, ns.Screen_View().angle)
+            assert.is_nil(s.controls.heading.tipLine:find("|cffffd100", 1, true))
         end)
 
         it("a short leg is not zoomed in past 300 yards across", function()
@@ -404,7 +434,7 @@ describe("Screen", function()
             local held = span()
             Elapse(1)
             assert.near(held, span(), 1e-6)
-            assert.matches("ffd100", s.controls.auto._text, 1, true) -- yellow: held
+            assert.are.equal("held", s.controls.auto.state)
             s.controls.auto:Click()
             settle()
             assert.near(600, span(), 1)

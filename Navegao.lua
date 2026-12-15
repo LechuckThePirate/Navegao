@@ -50,7 +50,8 @@ local function help()
     print("  /navegao add <x> <y> [name]  -  " .. L["add a stop on the map you are on"])
     print("  /navegao clear  -  " .. L["clear the route"])
     print("  /navegao arrow own|tomtom  -  " .. L["which arrow to use"])
-    print("  /navegao minimap  -  " .. L["show or hide the minimap button"])
+    print("  /navegao search [text]  -  " .. L["search a place, flight master or quest"])
+    print("  /navegao minimap  -" .. L["show or hide the minimap button"])
     print("  " .. L["Alt-click the world map to add a stop."])
 end
 
@@ -78,6 +79,13 @@ SlashCmdList.NAVEGAO = function(msg)
         else
             print2(L["Usage: /navegao add <x> <y> [name], with the coordinates of the map you are on."])
         end
+    elseif cmd == "search" or cmd == "find" then
+        ns.Screen_Show()
+        ns.Search_Focus(rest ~= "" and rest or nil)
+    elseif cmd == "objectives" or cmd == "objetivos" then
+        for _, line in ipairs(ns.Questie_Diagnose()) do print2(line) end
+    elseif cmd == "shots" then
+        ns.Shots_Run() -- the screenshots of the CurseForge page (tools/shots.mjs crops them)
     elseif cmd == "minimap" then
         print2(ns.Minimap_Toggle() and L["Minimap button shown."] or L["Minimap button hidden."])
     elseif cmd == "arrow" and (rest == "own" or rest == "tomtom") then

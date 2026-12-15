@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- New: with Completao!! installed, a click on a quest's pin on Navegao's map (a quest in your log, or one of its
+  objectives) opens that quest in Completao, in its chain with its details. The pin's tooltip says when it can.
+- Fixed: "Heading up" left the map north up on long legs: the smart zoom went out past where the map can turn. Heading
+  up it now stays near enough (and the map turns out to 4000 yards across instead of 2500). When the map can't turn
+  (exploring, or zoomed far out) the button goes yellow and its tooltip says why.
+- New: quest objectives on Navegao's map ("Show" > "Quest objectives (Questie)": the swords to slay, the bags to
+  loot...) and in the search, by the target's name or the quest's, each target once at its spot nearest you. With
+  QuestieDB installed (Questie itself not needed) Navegao works them out from your quest log, only the objectives
+  still to do; without it, but with Questie running, it reads Questie's own icons. Nothing of their data is copied.
+- New: a map button under the route shows the whole route at once (you, every leg and every stop, fitted in the
+  map); the crosshair goes back to following you.
+- Changed: every button of the window is an icon with a tooltip (show, options, zoom, smart zoom, north up / heading
+  up, center: a crosshair always under the zoom, greyed out while the map follows you, the stops' up / down /
+  remove, clear route); "Add where I stand" is gone, and "Clear route" only shows
+  when there is a route.
+- New: on a continent whose flight map your character hasn't opened yet, the route takes your faction's capitals'
+  flight masters (Stormwind, Ironforge, Rut'theran; Orgrimmar, Thunder Bluff, Undercity) as known instead of
+  sending you everywhere on foot. Once you open a flight map there, only what it says counts.
+- Fix: aboard a boat or zeppelin the route no longer sends you back to the dock or on foot from the deck: it learns
+  you boarded (leaving the dock faster than any mount, out over the sea, or arriving on the other continent after the
+  loading screen) and keeps the ride until it docks.
+- New: a search box at the top of the window: type a few letters and go. It finds the quests in your log (at the
+  spot of the objective under way, or the turn-in), the flight masters, your hearthstone's home, the docks of the
+  boats and zeppelins, dungeon entrances, the map's points of interest, the towns and places of every zone, and the
+  zones; accents and capitals don't matter. Enter (or a click) goes there, Shift adds it as one more stop, Ctrl (or
+  right-click) shows it on the map. With the box empty it lists your quests, the nearest first. `/navegao search
+  <text>` opens it.
 - New: routes from where you stand to one or more stops, on foot (never across the open sea), by flight path and with
   the hearthstone, the fastest way the character can take.
 - New: every flight master and leg of the Forever client, from its own flight tables; the ones your character knows

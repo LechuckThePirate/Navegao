@@ -18,7 +18,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Navegao.toc` lists the files in load order: `Localization/`, `Data/Forever/Taxi.lua`, `Modules/`, `Navegao.lua` (entry).
 - `Modules/Core/` settings (`NavegaoDB` account: measured flight times; `NavegaoCharDB` character: known flight
   masters, hearthstone home, stops, options) and `Geo.lua` (points in world coordinates: `{ c, x = north, y = west }`).
-- `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, trips timed via `TakeTaxiNode`),
+- `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, the capitals (`TAXI_CAPITALS`)
+  taken as known on a continent whose flight map is unseen (`ns.TaxiFlyable`), trips timed via `TakeTaxiNode`),
   `Transport.lua` (boats and zeppelins: docks, trips = half the loop's wait + the ride), `Hearth.lua`, `Planner.lua`
   (Dijkstra over start, goal, known masters, docks and home).
 - `Modules/Core/Work.lua` long work in slices (a coroutine, 4 ms a frame; `ns.Work_Yield` inside the long loops):
@@ -31,6 +32,21 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   share one plane, the "atlas" (`ATLAS` offsets: Kalimdor 24000 yards west of the Eastern Kingdoms; `ns.ToAtlas`,
   `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
   and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
+- `Modules/UI/Search.lua` the search box at the top of the window: quests in the log (the game map's spot for each,
+  `C_QuestLog.GetQuestsOnMap`), flight masters, home, docks, the layers' dungeons/POIs, subzones and zones; names
+  folded (`ns.Search_Fold`), still things gathered once, the rest every 3 s. Enter go, Shift stop, Ctrl look.
+- `Modules/UI/QuestieBridge.lua` quest objectives still to do, for the "questie" layer and the search. From QuestieDB's
+  public API (`LibQuestieDB`, contract 4) when installed: quest log (`GetQuestLogTitle`) + `C_QuestLog.GetQuestObjectives`
+  matched by index to QuestieDB's objectives in Questie's order (creatures, objects, items, kill credits, spells, event;
+  `ObjectiveFirst` hints); spawns per AreaID (already Forever's coordinates, 0-100) through
+  `Support.Get("ZoneDB").private.areaIdToUiMapId` (Lua source strings, decoded once). Else Questie's own map icons
+  (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
+- `Modules/UI/CompletaoBridge.lua` a click on a quest's pin (`pin.questID`: the log's quests, the objectives) opens it
+  in Completao through its public `CompletaoAPI` (`HasQuest`, `ShowQuest`); a press that drags the map opens nothing.
+- `Modules/UI/Shots.lua` `/navegao shots`: the CurseForge page's screenshots, taken by itself scene by scene (the
+  player's own route), each scene's part of the screen noted in `NavegaoDB.shots`; after a `/reload`,
+  `node tools/shots.mjs` crops them into `images/screencaps/` (ffmpeg).
+- `Modules/UI/Widgets.lua` `ns.IconButton`: every button is an icon with a tooltip (`SetIcon`, `SetTip`), no text buttons.
 - `Modules/UI/MinimapButton.lua` the minimap button (`NavegaoCharDB.minimap`: angle, hide), `Icons/Navegao.png` the
   icon (256 x 256, round, cut from the art in `images/ai/` with ffmpeg; also the TOC's `IconTexture`).
 - `Modules/UI/Layers.lua` what the game's world map shows (quests, flight masters, POIs, dungeon entrances, group, map
@@ -101,3 +117,5 @@ Deploy for testing: copy the addon files (no tests, tools) into
   `C_TaxiMap.GetAllTaxiNodes` at an open flight map gives `state` 0 current / 1 reachable / 2 unreachable.
 - `UnitPosition` returns world x (north), y (west), z, continent; the flight tables use the same coordinates.
 - `GetBindLocation` gives only the home's name: its place is learnt in game.
+- No `GetQuestLogTitle`: the quest log is read with `C_QuestLog.GetNumQuestLogEntries` / `GetInfo` / `IsComplete`
+  (only read: writing to `C_QuestLog` taints the game's UI).

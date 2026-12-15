@@ -7,7 +7,7 @@
 ## Version: 0.1.0
 ## SavedVariables: NavegaoDB
 ## SavedVariablesPerCharacter: NavegaoCharDB
-## OptionalDeps: TomTom
+## OptionalDeps: TomTom, Questie, QuestieDB, Completao
 ## IconTexture: Interface\AddOns\Navegao\Icons\Navegao.png
 ## X-Category: Map
 ## X-License: GPL-3.0
@@ -29,13 +29,18 @@ Modules\Travel\Hearth.lua
 Modules\Travel\Terrain.lua
 Modules\Travel\Planner.lua
 Modules\Nav\Route.lua
+Modules\UI\Widgets.lua
 Modules\UI\Arrow.lua
 Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
+Modules\UI\QuestieBridge.lua
+Modules\UI\CompletaoBridge.lua
 Modules\UI\Layers.lua
 Modules\UI\Options.lua
 Modules\UI\MinimapButton.lua
 Modules\UI\DrawnMap.lua
+Modules\UI\Search.lua
 Modules\UI\Screen.lua
+Modules\UI\Shots.lua
 Modules\API\API.lua
 Navegao.lua

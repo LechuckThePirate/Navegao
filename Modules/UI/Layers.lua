@@ -17,6 +17,7 @@ local function zonesOf(c)
     for _, info in ipairs(ok and list or {}) do out[#out + 1] = info.mapID end
     return out
 end
+ns.ContinentZones = zonesOf
 
 -- A vector's x and y (nil, nil without one). Not `v and v:GetXY()`: `and` keeps only the first value.
 local function xy(v)
@@ -43,6 +44,7 @@ local function questIcon(ready)
     local spec = QUEST_ICONS[ready and "ready" or "progress"]
     return { atlas = atlasOf(spec.atlas), texture = spec.file, size = 18 }
 end
+ns.QuestIcon = questIcon
 
 local function pin(p, title, icon)
     if not p then return nil end
@@ -52,7 +54,7 @@ local function pin(p, title, icon)
 end
 
 -- Each layer: key, label, whether the client has what it needs, and the pins of one continent:
--- { point with .pin = { title, texture | atlas, coords, size, color, desaturated } }.
+-- { point with .pin = { title, texture | atlas, coords, size, color, desaturated, questID } }.
 ns.LAYERS = {
     {
         key = "quests", label = L["Quests in your log"],
@@ -64,8 +66,22 @@ ns.LAYERS = {
                 for _, q in ipairs(ok and list or {}) do
                     local ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.questID)
                     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(q.questID)
-                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), questIcon(ready))
+                    local icon = questIcon(ready)
+                    icon.questID = q.questID -- (a click opens it in Completao)
+                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), icon)
                 end
+            end
+            return out
+        end,
+    },
+    {
+        -- Questie's objective icons, when it is installed (QuestieBridge.lua)
+        key = "questie", label = L["Quest objectives (Questie)"],
+        available = function() return ns.Questie_Available() end,
+        collect = function(c)
+            local out = {}
+            for _, o in ipairs(ns.Questie_Objectives()) do
+                if o.point.c == c then out[#out + 1] = o.point end
             end
             return out
         end,

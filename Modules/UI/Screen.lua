@@ -24,6 +24,19 @@ local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep wat
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
+-- the buttons' icons
+local ICONS = {
+    show = { texture = "Interface\\Icons\\Spell_Holy_MindVision", coords = ns.ICON_TRIM },
+    options = { texture = "Interface\\Icons\\INV_Misc_Gear_01", coords = ns.ICON_TRIM },
+    zoomIn = { texture = "Interface\\Minimap\\UI-Minimap-ZoomInButton-Up" },
+    zoomOut = { texture = "Interface\\Minimap\\UI-Minimap-ZoomOutButton-Up" },
+    auto = { texture = "Interface\\Icons\\Ability_Hunter_EagleEye", coords = ns.ICON_TRIM },
+    northUp = { texture = "Interface\\Minimap\\CompassNorthTag" },
+    headingUp = { texture = "Interface\\Minimap\\MinimapArrow" },
+    center = { texture = "Interface\\Cursor\\Crosshairs", color = { 1, 0.95, 0.75 } }, -- the circle with the cross
+}
+local SMART_TIPS = { on = L["On: the map frames the leg under way."], held = L["Held until the next leg (you zoomed)."],
+    off = L["Off."] }
 
 -- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
 -- ends up some 4000 yards west of the Eastern Kingdoms' west coast, their middles level.
@@ -117,6 +130,8 @@ end
 -- [0.5, 2], so it never gets extreme. Heading up the tiles are turned one by one instead, each around its own
 -- center, so that is done only for the few of a near view (a farther one shows north up).
 local HEADING_MIN_PX = 24 -- heading up only while a tile is at least this big
+-- ...and up to this many yards across: the drawn map (which doesn't turn) gives way to the tiles until then.
+local HEADING_MAX_SPAN = 4000
 -- The drawn map (DrawnMap.lua) takes over from the minimap as the map zooms out: from DRAWN_FROM yards across it
 -- shows over the tiles, fading in, and from DRAWN_FULL it alone shows (the tiles, thousands far out, are hidden).
 local DRAWN_FROM, DRAWN_FULL = 2500, 5000
@@ -213,7 +228,7 @@ end
 local function drawWorld(w, h)
     local canvas = screen.canvas
     local drawn = math.max(0, math.min(1, (w / view.scale - DRAWN_FROM) / (DRAWN_FULL - DRAWN_FROM)))
-    local turn = view.angle ~= 0 and drawn == 0 and TILE * view.scale >= HEADING_MIN_PX
+    local turn = view.angle ~= 0 and w / view.scale <= HEADING_MAX_SPAN and TILE * view.scale >= HEADING_MIN_PX
     if not turn and view.angle ~= 0 then view.angle = 0 end -- too far out to turn: north up
     if turn then
         -- heading up: every tile in view placed and turned around its own center, in screen pixels
@@ -346,7 +361,23 @@ local function showPinTooltip(self)
     if not self.title then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.title)
+    if ns.Completao_Has(self.questID) then GameTooltip:AddLine(L["Click to open the quest in Completao!!"], 0.4, 0.8, 1) end
     GameTooltip:Show()
+end
+
+-- A click on a quest's pin (not a drag of the map, which the press starts as well) opens the quest in Completao.
+local CLICK_SLOP = 4 -- pixels the cursor may move between press and release
+local function pinDown(self, which)
+    if which == "LeftButton" then self.pressedAt = { GetCursorPosition() } end
+end
+local function pinUp(self, which)
+    local at = self.pressedAt
+    self.pressedAt = nil
+    if which ~= "LeftButton" or not at or not self.questID then return end
+    local x, y = GetCursorPosition()
+    if math.abs(x - at[1]) <= CLICK_SLOP and math.abs(y - at[2]) <= CLICK_SLOP then
+        ns.Completao_ShowQuest(self.questID)
+    end
 end
 
 local function pinFrame(i)
@@ -359,6 +390,8 @@ local function pinFrame(i)
     if f.SetPropagateMouseClicks then f:SetPropagateMouseClicks(true) end
     f:SetScript("OnEnter", showPinTooltip)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:SetScript("OnMouseDown", pinDown)
+    f:SetScript("OnMouseUp", pinUp)
     pins[i] = f
     return f
 end
@@ -383,6 +416,7 @@ local function drawPins(w, h)
             local f = pinFrame(n)
             local icon = p.pin
             f.title = icon.title
+            f.questID = icon.questID
             f:SetSize(icon.size or 16, icon.size or 16)
             if icon.atlas and f.icon.SetAtlas then
                 f.icon:SetTexCoord(0, 1, 0, 1)
@@ -534,7 +568,9 @@ local function smartFrame(here, w)
     local hx, hy = ns.ToAtlas(here)
     local tx, ty = ns.ToAtlas(target)
     local d = math.sqrt((tx - hx) ^ 2 + (ty - hy) ^ 2)
-    local span = math.max(SMART_MIN, math.min(SMART_MAX, d * SMART_FIT))
+    -- (heading up it stays near enough to turn)
+    local most = headingUp() and math.min(SMART_MAX, HEADING_MAX_SPAN) or SMART_MAX
+    local span = math.max(SMART_MIN, math.min(most, d * SMART_FIT))
     local reach = math.min(d / 2, span * (0.5 - SMART_EDGE))
     local cx, cy = hx, hy
     if d > 0 then cx, cy = hx + (tx - hx) / d * reach, hy + (ty - hy) / d * reach end
@@ -591,11 +627,29 @@ function ns.Screen_Update()
     else
         screen.player:Hide()
     end
-    screen.controls.center:SetShown(not follow)
-    screen.controls.heading:SetText(headingUp() and L["Heading up"] or L["North up"])
+    screen.controls.center:SetEnabled(not follow) -- (greyed out while it already follows the player)
+    local heading = screen.controls.heading
+    -- Heading up chosen but the map north up (exploring, or too far out): the button says so, in yellow.
+    local why = headingUp() and not turning and (not follow and L["Turns again once centered on you."]
+        or L["Turns again when zoomed in closer."]) or nil
+    local state = (headingUp() and "up" or "north") .. (why or "")
+    if heading.state ~= state then
+        heading.state = state
+        heading:SetIcon(headingUp() and ICONS.headingUp or ICONS.northUp)
+        heading:SetTip(headingUp() and L["Heading up"] or L["North up"],
+            why and ("|cffffd100" .. why .. "|r\n" .. L["Click to switch."]) or L["Click to switch."])
+        heading.icon:SetVertexColor(1, why and 0.75 or 1, why and 0.2 or 1)
+    end
     local smart = ns.Screen_SmartState()
-    screen.controls.auto:SetText((smart == "on" and "|cff33ff33" or smart == "held" and "|cffffd100" or "|cff999999")
-        .. L["Auto"] .. "|r")
+    local auto = screen.controls.auto
+    if auto.state ~= smart then
+        auto.state = smart
+        auto.icon:SetDesaturated(smart == "off")
+        auto.icon:SetVertexColor(1, smart == "held" and 0.75 or 1, smart == "held" and 0.2 or 1)
+        auto.edge:SetColorTexture(smart == "on" and 0.3 or 0.37, smart == "on" and 1 or 0.83, smart == "on" and 0.3 or 0.94,
+            smart == "off" and 0.3 or 0.8)
+        auto:SetTip(L["Smart zoom"], SMART_TIPS[smart])
+    end
     ns.Panel_Refresh()
 end
 
@@ -631,6 +685,53 @@ local function glide(dt)
     view.x = gliding.fromX + (gliding.toX - gliding.fromX) * k
     view.y = gliding.fromY + (gliding.toY - gliding.fromY) * k
     if gliding.t >= 1 then gliding = nil end
+end
+
+-- Shows a place on the map (a search result): the view glides to put it in the middle and stops following.
+function ns.Screen_LookAt(p)
+    if not (screen and screen:IsShown() and view and p) then return end
+    local ax, ay = ns.ToAtlas(p)
+    if not ax then return end
+    follow = false
+    gliding = { fromX = view.x, fromY = view.y, toX = ax, toY = ay, t = 0 }
+end
+
+-- Shows the whole route: the player, every leg's way (flights as they fly, walks along their paths) and every stop,
+-- fitted in the map with a margin, north up. It stops following the player (the crosshair brings that back).
+-- The margin keeps it clear of the map's buttons: a column of them down each side (FIT_SIDE pixels) and room top
+-- and bottom (FIT_ENDS), then a fifth more round the route.
+local FIT_SIDE, FIT_ENDS, FIT_MARGIN = 40, 24, 1.2
+function ns.Screen_FitRoute()
+    if not (screen and screen:IsShown() and view) then return false end
+    local route = ns.Route()
+    local x1, x2, y1, y2
+    local function add(p)
+        if not p then return end
+        local ax, ay = ns.ToAtlas(p) -- (not `p and ns.ToAtlas(p)`: `and` keeps only the first value)
+        if not ax then return end
+        x1, x2 = math.min(x1 or ax, ax), math.max(x2 or ax, ax)
+        y1, y2 = math.min(y1 or ay, ay), math.max(y2 or ay, ay)
+    end
+    add(ns.PlayerPoint())
+    for _, leg in ipairs(route and route.legs or {}) do
+        if leg.kind == "fly" then
+            for _, p in ipairs(ns.FlightLine(leg)) do add(p) end
+        else
+            for _, p in ipairs(leg.path or {}) do add(p) end
+            add(leg.from)
+        end
+        add(leg.to)
+    end
+    for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    if not x1 then return false end
+    local w, h = size()
+    local across, down = math.max(y2 - y1, 1) * FIT_MARGIN, math.max(x2 - x1, 1) * FIT_MARGIN -- (east-west, north-south)
+    follow, gliding, smartAt = false, nil, nil
+    view.angle = 0
+    setScale(math.min(math.max(w - 2 * FIT_SIDE, 40) / across, math.max(h - 2 * FIT_ENDS, 40) / down))
+    view.x, view.y = (x1 + x2) / 2, (y1 + y2) / 2
+    ns.Screen_Update()
+    return true
 end
 
 -- Back to following the player.
@@ -673,13 +774,6 @@ local function cursorPoint()
     return ns.FromAtlas(ns.ViewToWorld(view, cursorOffset()))
 end
 
-local function button(parent, text, w, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 20)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
-end
 
 local function create()
     screen = CreateFrame("Frame", "NavegaoScreen", UIParent, "BackdropTemplate")
@@ -718,17 +812,19 @@ local function create()
     local close = CreateFrame("Button", nil, title, "UIPanelCloseButton")
     close:SetPoint("RIGHT", 4, 0)
     close:SetScript("OnClick", function() ns.Screen_Toggle() end)
-    title.show = button(title, L["Show"] .. " v", 80, function(self) ns.Layers_Menu(self) end)
+    title.show = ns.IconButton(title, 20, ICONS.show, L["Show"], function(self) ns.Layers_Menu(self) end)
     title.show:SetPoint("RIGHT", close, "LEFT", -2, 0)
-    title.options = button(title, L["Options"] .. " v", 80, function(self) ns.Options_Menu(self) end)
-    title.options:SetPoint("RIGHT", title.show, "LEFT", -2, 0)
+    title.options = ns.IconButton(title, 20, ICONS.options, L["Options"], function(self) ns.Options_Menu(self) end)
+    title.options:SetPoint("RIGHT", title.show, "LEFT", -4, 0)
     screen.title = title
 
-    -- the route, at the bottom (its height follows its content); the map fills what is left
+    -- the search box under the title; the route at the bottom (its height follows its content); the map fills the rest
+    local search = ns.Search_Attach(screen, title)
+    screen.search = search
     local section = ns.Panel_Attach(screen)
 
     local map = CreateFrame("Frame", nil, screen)
-    map:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    map:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -30)
     map:SetPoint("BOTTOMRIGHT", section, "TOPRIGHT", 0, 4)
     map:SetClipsChildren(true)
     map.bg = map:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -784,19 +880,19 @@ local function create()
     local controls = CreateFrame("Frame", nil, map)
     controls:SetAllPoints()
     controls:SetFrameLevel(overlay:GetFrameLevel() + 10)
-    controls.zoomIn = button(controls, "+", 24, function() ns.Screen_Zoom(1) end)
+    controls.zoomIn = ns.IconButton(controls, 24, ICONS.zoomIn, L["Zoom in"], function() ns.Screen_Zoom(1) end)
     controls.zoomIn:SetPoint("TOPRIGHT", -6, -6)
-    controls.zoomOut = button(controls, "-", 24, function() ns.Screen_Zoom(-1) end)
-    controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -2)
-    controls.auto = button(controls, L["Auto"], 40, function() ns.Screen_SmartZoom() end)
-    controls.auto:SetPoint("TOP", controls.zoomOut, "BOTTOM", -8, -2)
-    controls.heading = button(controls, L["North up"], 84, function()
+    controls.zoomOut = ns.IconButton(controls, 24, ICONS.zoomOut, L["Zoom out"], function() ns.Screen_Zoom(-1) end)
+    controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -3)
+    controls.auto = ns.IconButton(controls, 24, ICONS.auto, L["Smart zoom"], function() ns.Screen_SmartZoom() end)
+    controls.auto:SetPoint("TOP", controls.zoomOut, "BOTTOM", 0, -3)
+    controls.heading = ns.IconButton(controls, 24, ICONS.northUp, L["North up"], function()
         ns.SetOption("headingUp", not headingUp())
         ns.Screen_Update()
     end)
     controls.heading:SetPoint("TOPLEFT", 6, -6)
-    controls.center = button(controls, L["Center"], 70, function() ns.Screen_Center() end)
-    controls.center:SetPoint("BOTTOM", 0, 6)
+    controls.center = ns.IconButton(controls, 24, ICONS.center, L["Center on you"], function() ns.Screen_Center() end)
+    controls.center:SetPoint("TOP", controls.auto, "BOTTOM", 0, -3)
     screen.controls = controls
 
     local grip = CreateFrame("Button", nil, screen)

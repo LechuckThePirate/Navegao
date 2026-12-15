@@ -13,13 +13,13 @@ local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff", boat = 
 local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"], boat = L["Boat"],
     zeppelin = L["Zeppelin"] }
 
-local function smallButton(parent, text, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(22, 18)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
-end
+local ICONS = {
+    up = { texture = "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", coords = { 0.2, 0.8, 0.2, 0.8 } },
+    down = { texture = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", coords = { 0.2, 0.8, 0.2, 0.8 } },
+    remove = { texture = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" },
+    clear = { texture = "Interface\\Icons\\Spell_Shadow_SacrificialShield", coords = ns.ICON_TRIM },
+    overview = { texture = "Interface\\Icons\\INV_Misc_Map_01", coords = ns.ICON_TRIM },
+}
 
 -- A font string that spans the section from left to right, at `y` from its top.
 local function across(fs, y)
@@ -49,20 +49,10 @@ function ns.Panel_Attach(parent)
     section.hint:SetJustifyH("LEFT")
     section.hint:SetWordWrap(true)
 
-    section.clear = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
-    section.clear:SetSize(110, 22)
-    section.clear:SetText(L["Clear route"])
-    section.clear:SetScript("OnClick", function() ns.Route_Clear() end)
-    section.here = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
-    section.here:SetSize(150, 22)
-    section.here:SetText(L["Add where I stand"])
-    section.here:SetScript("OnClick", function()
-        local p = ns.PlayerPoint()
-        if p then
-            p.title = GetSubZoneText and GetSubZoneText() ~= "" and GetSubZoneText() or GetZoneText and GetZoneText() or nil
-            ns.Route_Add(p)
-        end
-    end)
+    section.clear = ns.IconButton(section, 22, ICONS.clear, L["Clear route"], function() ns.Route_Clear() end)
+    section.overview = ns.IconButton(section, 22, ICONS.overview, L["See the whole route"],
+        function() ns.Screen_FitRoute() end)
+    section.overview:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
     return section
 end
 
@@ -87,12 +77,12 @@ local function stopRow(i)
     row.text:SetPoint("RIGHT", -76, 0)
     row.text:SetJustifyH("LEFT")
     row.text:SetWordWrap(false)
-    row.remove = smallButton(row, "x", function() ns.Route_Remove(row.index) end)
+    row.remove = ns.IconButton(row, 18, ICONS.remove, L["Remove this stop"], function() ns.Route_Remove(row.index) end)
     row.remove:SetPoint("RIGHT", 0, 0)
-    row.down = smallButton(row, "v", function() ns.Route_Move(row.index, 1) end)
-    row.down:SetPoint("RIGHT", row.remove, "LEFT", -2, 0)
-    row.up = smallButton(row, "^", function() ns.Route_Move(row.index, -1) end)
-    row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
+    row.down = ns.IconButton(row, 18, ICONS.down, L["Move down"], function() ns.Route_Move(row.index, 1) end)
+    row.down:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
+    row.up = ns.IconButton(row, 18, ICONS.up, L["Move up"], function() ns.Route_Move(row.index, -1) end)
+    row.up:SetPoint("RIGHT", row.down, "LEFT", -3, 0)
     stopRows[i] = row
     return row
 end
@@ -167,9 +157,9 @@ function ns.Panel_Refresh()
 
     section.clear:ClearAllPoints()
     section.clear:SetPoint("TOPLEFT", 8, y - 4)
-    section.here:ClearAllPoints()
-    section.here:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
-    section:SetHeight(-y + 34)
+    section.clear:SetShown(#stops > 0)
+    section.overview:SetShown(#stops > 0)
+    section:SetHeight(-y + (#stops > 0 and 34 or 8))
 end
 
 -- The window (map and route) is Navegao's one window: these open it.

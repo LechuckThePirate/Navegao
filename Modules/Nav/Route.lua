@@ -83,6 +83,64 @@ function ns.Route_InFlight()
     return lastFast ~= nil and GetTime() - lastFast < FAST_LATELY
 end
 
+-- The boat or zeppelin about to be taken or under way: the first leg, or the second when the first walks to its dock.
+-- Its index and the leg.
+function ns.Route_RideLeg()
+    local legs = route and route.legs or {}
+    if legs[1] and ns.IsRide(legs[1]) then return 1, legs[1] end
+    if legs[1] and legs[1].dock and legs[2] and ns.IsRide(legs[2]) then return 2, legs[2] end
+    return nil
+end
+
+-- Aboard: the game doesn't say so (no UnitOnTaxi for transports), so it is learnt from the player's moves: having
+-- been by the ride's dock and then leaving it faster than any mount, or out over the sea; or, after the loading
+-- screen, being on the continent the ride goes to. It lasts till the other dock (RIDE_ARRIVE_YARDS) or till the ride
+-- would long have ended. Each replan makes new legs, so the dock and the moment are kept apart from them.
+local atDock      -- the dock (its key) the player was last by, with a ride ahead from it
+local boarded     -- { dock = key, at = when } once aboard
+local lastSpot, lastSpotAt, lastRideFast
+
+local function spotKey(p)
+    return p and ("%d:%d:%d"):format(p.c, math.floor(p.x), math.floor(p.y))
+end
+
+function ns.Route_Aboard()
+    local _, leg = ns.Route_RideLeg()
+    if not (leg and boarded and boarded.dock == spotKey(leg.from)) then return false end
+    local here = ns.PlayerPoint()
+    local d = ns.Distance(here, leg.to)
+    if d and d < RIDE_ARRIVE_YARDS then return false end
+    return GetTime() - boarded.at < leg.seconds * 2 + 120
+end
+
+-- Watched every tick: the player's speed over the ground (from where they were), and whether they just boarded.
+local function watchBoarding(here)
+    local now = GetTime()
+    if here and lastSpot and lastSpot.c == here.c and now > lastSpotAt then
+        if ns.Distance(here, lastSpot) / (now - lastSpotAt) > FAST then lastRideFast = now end
+    end
+    lastSpot, lastSpotAt = here, now
+    local i, leg = ns.Route_RideLeg()
+    if not (leg and here) or ns.Route_Aboard() then return end
+    local key = spotKey(leg.from)
+    local fromDock = ns.Distance(here, leg.from)
+    local crossed = leg.from.c ~= leg.to.c and here.c == leg.to.c -- (the loading screen is behind)
+    if fromDock and fromDock < RIDE_BOARD_YARDS then
+        atDock = key
+        return
+    end
+    local left = atDock == key and fromDock
+        and ((lastRideFast and now - lastRideFast < FAST_LATELY) or not ns.IsLand(here.c, here.x, here.y))
+    if not (left or crossed) then return end
+    boarded = { dock = key, at = now }
+    if i == 2 then -- the walk to the dock is done
+        route.seconds = route.seconds - route.legs[1].seconds
+        table.remove(route.legs, 1)
+    end
+    lastPlan = now
+    notify()
+end
+
 local replan
 
 -- Works the legs out again now (something changed: a stop, a flight, the hearthstone), dropping a replan under way.
@@ -110,12 +168,17 @@ function replan()
     end
     local at = ns.PlayerPoint()
     if not at then return end
+    if route then watchBoarding(at) end -- (after a loading screen this comes before any tick)
     local legs, total, hearthUsed = {}, 0, false
-    -- in the air, the rest is planned from where the flight lands, the flight kept as the first leg
+    -- in the air (or aboard), the rest is planned from where the flight lands (the ride docks), it kept as the first leg
     local _, flight = ns.Route_FlightLeg()
+    local _, ride = ns.Route_RideLeg()
     if flight and ns.Route_InFlight() then
         flight.last = false
         legs[1], total, at = flight, flight.seconds, flight.to
+    elseif ride and ns.Route_Aboard() then
+        ride.last = false
+        legs[1], total, at = ride, ride.seconds, ride.to
     end
     local failed
     for i, stop in ipairs(stops) do
@@ -239,6 +302,7 @@ function ns.Route_Target()
         return n and ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id))
     end
     if ns.IsRide(leg) then
+        if ns.Route_Aboard() then return leg.to end
         local d = ns.Distance(ns.PlayerPoint(), leg.from)
         if d and d < RIDE_BOARD_YARDS then return leg.to end
         return d and leg.from or leg.to
@@ -267,6 +331,7 @@ end
 function ns.Route_Tick()
     ns.Taxi_Tick()
     if not route then return end
+    watchBoarding(ns.PlayerPoint())
     if ns.Route_InFlight() then
         flying = true
         return
