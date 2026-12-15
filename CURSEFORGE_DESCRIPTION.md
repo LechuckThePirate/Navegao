@@ -52,8 +52,6 @@ continents side by side, drawn from the game's minimap tiles, near or far. It
 follows you, north up or turning with you; drag it to look around, zoom as far
 in or out as you like, and a button fits the whole route in view.
 
-![The whole world, both continents side by side](https://media.joanvilarino.online/navegao/images/screencaps/world_far.png)
-
 ### Search
 The box at the top of the window finds quests in your log, flight masters, your
 home, docks, dungeons, points of interest, subzones and zones. **Enter** goes

@@ -11,7 +11,9 @@ local _, ns = ...
 local STEP = 1.5   -- seconds for a view to settle (the map's tiles to load) before it is photographed
 local AFTER = 1.0  -- and for the game to write the file before the next one
 local PAD = 10     -- room around the part of the screen a view covers, in the interface's units
-local FAR_OUT = -30 -- zoom steps for the world far out (the zoom stops at both continents)
+-- The world far out: about a continent across. Farther, its tiles are a couple of pixels and the client does not
+-- load them in time (both continents came out as bare pins); they also take longer to load than a near view.
+local FAR_SPAN, FAR_WAIT = 20000, 6
 
 local running = false
 local skipped = {}
@@ -62,7 +64,7 @@ local function ensureScreen()
 end
 
 -- The scenes, in order: name (the file's), setup(ctx) (false to skip it), frames() (what to crop to; none: the whole
--- screen), pad (pixels around), cleanup().
+-- screen), pad (pixels around), wait (seconds to settle, STEP by default), cleanup().
 local function scenes(ctx)
     local function window() return { ns.Screen_Frame() } end
     local list = {}
@@ -74,11 +76,12 @@ local function scenes(ctx)
         if not hasRoute() then return false end
         return ns.Screen_FitRoute()
     end, cleanup = function() ns.Screen_Center() end })
-    add({ name = "world_far", frames = window, setup = function()
+    add({ name = "world_far", frames = window, wait = FAR_WAIT, setup = function()
         ensureScreen()
         ctx.span = ns.Option("screenSpan", nil)
         ctx.scale = ns.Screen_View().scale
-        ns.Screen_Zoom(FAR_OUT)
+        local span = ns.Screen_Frame().map:GetWidth() / ctx.scale
+        ns.Screen_Zoom(math.log(span / FAR_SPAN) / math.log(1.25))
     end, cleanup = function()
         ns.Screen_View().scale = ctx.scale
         ns.SetOption("screenSpan", ctx.span)
@@ -165,7 +168,7 @@ function ns.Shots_Run()
             if scene.cleanup then pcall(scene.cleanup) end
             return nextScene()
         end
-        C_Timer.After(STEP, function()
+        C_Timer.After(scene.wait or STEP, function()
             local rect = { 0, 0, 1, 1 }
             if scene.frames then rect = rectOf(scene.frames(), scene.pad) end
             if rect then

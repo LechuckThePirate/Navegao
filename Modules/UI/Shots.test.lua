@@ -64,6 +64,16 @@ describe("Shots (/navegao shots)", function()
         assert.are.equal("", ns.Search_Bar().box:GetText())
     end)
 
+    it("frames the world far out at about a continent across, not as far as the zoom goes", function()
+        local spans = {}
+        _G.Screenshot = function()
+            local last = ns.db.shots[#ns.db.shots]
+            spans[last:match("^([^|]+)")] = ns.Screen_Frame().map:GetWidth() / ns.Screen_View().scale
+        end
+        ns.Shots_Run()
+        assert.near(20000, spans.world_far, 1)
+    end)
+
     it("without a route, skips the views that need one", function()
         ns.Shots_Run()
         assert.are.equal("main_window,world_far,search,show_menu,options,minimap_button", names())
