@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: a search box at the top of the window: type a few letters and go. It finds the quests in your log (at the
+  spot of the objective under way, or the turn-in), the flight masters, your hearthstone's home, the docks of the
+  boats and zeppelins, dungeon entrances, the map's points of interest, the towns and places of every zone, and the
+  zones; accents and capitals don't matter. Enter (or a click) goes there, Shift adds it as one more stop, Ctrl (or
+  right-click) shows it on the map. With the box empty it lists your quests, the nearest first. `/navegao search
+  <text>` opens it.
 - New: routes from where you stand to one or more stops, on foot (never across the open sea), by flight path and with
   the hearthstone, the fastest way the character can take.
 - New: every flight master and leg of the Forever client, from its own flight tables; the ones your character knows

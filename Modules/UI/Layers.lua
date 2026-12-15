@@ -17,6 +17,7 @@ local function zonesOf(c)
     for _, info in ipairs(ok and list or {}) do out[#out + 1] = info.mapID end
     return out
 end
+ns.ContinentZones = zonesOf
 
 -- A vector's x and y (nil, nil without one). Not `v and v:GetXY()`: `and` keeps only the first value.
 local function xy(v)
@@ -43,6 +44,7 @@ local function questIcon(ready)
     local spec = QUEST_ICONS[ready and "ready" or "progress"]
     return { atlas = atlasOf(spec.atlas), texture = spec.file, size = 18 }
 end
+ns.QuestIcon = questIcon
 
 local function pin(p, title, icon)
     if not p then return nil end

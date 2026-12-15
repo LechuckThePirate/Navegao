@@ -76,4 +76,14 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["show or hide the minimap button"] = "mostrar u ocultar el botón del minimapa",
     ["Minimap button shown."] = "Botón del minimapa visible.",
     ["Minimap button hidden."] = "Botón del minimapa oculto.",
+    ["search a place, flight master or quest"] = "buscar un lugar, maestro de vuelo o misión",
+    ["Search: places, flights, quests..."] = "Buscar: lugares, vuelos, misiones...",
+    ["Nothing found."] = "No se ha encontrado nada.",
+    ["Enter: go  -  Shift: add a stop  -  Ctrl or right-click: show on the map"] =
+        "Intro: ir  -  Mayús: añadir parada  -  Ctrl o clic derecho: ver en el mapa",
+    ["Zone"] = "Zona",
+    ["Flight master"] = "Maestro de vuelo",
+    ["ready to turn in"] = "lista para entregar",
+    ["Zeppelin to %s"] = "Zepelín a %s",
+    ["Boat to %s"] = "Barco a %s",
 })

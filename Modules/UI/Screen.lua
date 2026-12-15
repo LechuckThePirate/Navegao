@@ -633,6 +633,15 @@ local function glide(dt)
     if gliding.t >= 1 then gliding = nil end
 end
 
+-- Shows a place on the map (a search result): the view glides to put it in the middle and stops following.
+function ns.Screen_LookAt(p)
+    if not (screen and screen:IsShown() and view and p) then return end
+    local ax, ay = ns.ToAtlas(p)
+    if not ax then return end
+    follow = false
+    gliding = { fromX = view.x, fromY = view.y, toX = ax, toY = ay, t = 0 }
+end
+
 -- Back to following the player.
 function ns.Screen_Center()
     follow, gliding = true, nil
@@ -724,11 +733,13 @@ local function create()
     title.options:SetPoint("RIGHT", title.show, "LEFT", -2, 0)
     screen.title = title
 
-    -- the route, at the bottom (its height follows its content); the map fills what is left
+    -- the search box under the title; the route at the bottom (its height follows its content); the map fills the rest
+    local search = ns.Search_Attach(screen, title)
+    screen.search = search
     local section = ns.Panel_Attach(screen)
 
     local map = CreateFrame("Frame", nil, screen)
-    map:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    map:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -30)
     map:SetPoint("BOTTOMRIGHT", section, "TOPRIGHT", 0, 4)
     map:SetClipsChildren(true)
     map.bg = map:CreateTexture(nil, "BACKGROUND", nil, 0)

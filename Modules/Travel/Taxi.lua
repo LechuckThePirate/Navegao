@@ -87,6 +87,7 @@ local trips = {} -- [from] = { [to] = { seconds, hops } }, for the known set it 
 
 function ns.Taxi_Changed()
     trips = {}
+    if ns.Search_Forget then ns.Search_Forget() end -- (a master learnt is no longer "not known" there)
     if ns.Route_Replan then ns.Route_Replan() end
 end
 

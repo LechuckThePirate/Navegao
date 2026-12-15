@@ -34,6 +34,7 @@ Modules\UI\Layers.lua
 Modules\UI\Options.lua
 Modules\UI\MinimapButton.lua
 Modules\UI\DrawnMap.lua
+Modules\UI\Search.lua
 Modules\UI\Screen.lua
 Modules\API\API.lua
 Navegao.lua

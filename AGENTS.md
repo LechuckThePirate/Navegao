@@ -31,6 +31,9 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   share one plane, the "atlas" (`ATLAS` offsets: Kalimdor 24000 yards west of the Eastern Kingdoms; `ns.ToAtlas`,
   `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
   and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
+- `Modules/UI/Search.lua` the search box at the top of the window: quests in the log (the game map's spot for each,
+  `C_QuestLog.GetQuestsOnMap`), flight masters, home, docks, the layers' dungeons/POIs, subzones and zones; names
+  folded (`ns.Search_Fold`), still things gathered once, the rest every 3 s. Enter go, Shift stop, Ctrl look.
 - `Modules/UI/MinimapButton.lua` the minimap button (`NavegaoCharDB.minimap`: angle, hide), `Icons/Navegao.png` the
   icon (256 x 256, round, cut from the art in `images/ai/` with ffmpeg; also the TOC's `IconTexture`).
 - `Modules/UI/Layers.lua` what the game's world map shows (quests, flight masters, POIs, dungeon entrances, group, map
