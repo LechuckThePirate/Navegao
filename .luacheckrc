@@ -29,7 +29,7 @@ read_globals = {
     "UnitPosition", "WorldMapFrame", "debugprofilestop", "geterrorhandler", "hooksecurefunc", "issecretvalue", "strtrim",
     "tinsert",
     "C_AreaPoiInfo", "C_DeathInfo", "C_Texture", "C_EncounterJournal", "C_QuestLog", "GameTooltip", "GetNumGroupMembers",
-    "GetPOITextureCoords", "IsInRaid", "Questie", "QuestieLoader", "RAID_CLASS_COLORS", "UnitClass", "UnitIsUnit", "UnitName",
+    "GetPOITextureCoords", "IsInRaid", "Questie", "QuestieLoader", "LibQuestieDB", "GetNumQuestLogEntries", "GetQuestLogTitle", "RAID_CLASS_COLORS", "UnitClass", "UnitIsUnit", "UnitName",
 }
 
 -- tests (busted): they define and change the simulated game's globals on purpose

@@ -35,8 +35,12 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Modules/UI/Search.lua` the search box at the top of the window: quests in the log (the game map's spot for each,
   `C_QuestLog.GetQuestsOnMap`), flight masters, home, docks, the layers' dungeons/POIs, subzones and zones; names
   folded (`ns.Search_Fold`), still things gathered once, the rest every 3 s. Enter go, Shift stop, Ctrl look.
-- `Modules/UI/QuestieBridge.lua` reads Questie's objective icons at run time (`QuestieLoader:ImportModule("QuestieMap")
-  .questIdFrames`, each map frame's `data`, `UiMapID`, `x`/`y` 0-100): the "questie" layer and the search's objectives.
+- `Modules/UI/QuestieBridge.lua` quest objectives still to do, for the "questie" layer and the search. From QuestieDB's
+  public API (`LibQuestieDB`, contract 4) when installed: quest log (`GetQuestLogTitle`) + `C_QuestLog.GetQuestObjectives`
+  matched by index to QuestieDB's objectives in Questie's order (creatures, objects, items, kill credits, spells, event;
+  `ObjectiveFirst` hints); spawns per AreaID (already Forever's coordinates, 0-100) through
+  `Support.Get("ZoneDB").private.areaIdToUiMapId` (Lua source strings, decoded once). Else Questie's own map icons
+  (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
 - `Modules/UI/Widgets.lua` `ns.IconButton`: every button is an icon with a tooltip (`SetIcon`, `SetTip`), no text buttons.
 - `Modules/UI/MinimapButton.lua` the minimap button (`NavegaoCharDB.minimap`: angle, hide), `Icons/Navegao.png` the
   icon (256 x 256, round, cut from the art in `images/ai/` with ffmpeg; also the TOC's `IconTexture`).

@@ -4,7 +4,8 @@ describe("QuestieBridge", function()
     local ns
     local saved = {}
     local GLOBALS = { "Questie", "QuestieLoader", "NavegaoQuestieIcon1", "NavegaoQuestieIcon2", "NavegaoQuestieIcon3",
-        "NavegaoQuestieIcon4", "NavegaoQuestieIcon5", "C_QuestLog" }
+        "NavegaoQuestieIcon4", "NavegaoQuestieIcon5", "C_QuestLog",
+        "LibQuestieDB", "GetNumQuestLogEntries", "GetQuestLogTitle" }
 
     -- Questie as it runs: a quest with two boars to slay on Testland (and the minimap twin of one), a bag to loot, and
     -- the "!" of a quest one could take (not an objective).
@@ -32,11 +33,80 @@ describe("QuestieBridge", function()
         WowMock.Reset()
         for _, g in ipairs(GLOBALS) do saved[g] = _G[g] end
         _G.C_QuestLog = nil
+        _G.LibQuestieDB = nil
         ns = NewNavegao(0.5, 0.5)
+        ns.Questie_Reset()
         ns.Search_Forget()
     end)
     after_each(function()
         for _, g in ipairs(GLOBALS) do _G[g] = saved[g] end
+    end)
+
+    -- QuestieDB as installed: "The Boar Hunt" (7) in the log asks to slay Young Boars (two spawns on Testland, area
+    -- 12), to use a Boar Trap (done already) and for Boar Ribs, dropped by Old Boars (one spawn in area 13, a subzone
+    -- of 12).
+    local function fakeQuestieDB()
+        local npcs = { [301] = { "Young Boar", { [12] = { { 20, 30 }, { 80, 80 } } } }, [302] = { "Old Boar", { [13] = { { 10, 10 } } } } }
+        _G.LibQuestieDB = {
+            RequireContract = function(v) return v == 4 end,
+            Quest = {
+                objectives = function(id) return id == 7 and { { { 301 } }, { { 401 } }, { { 501 } } } or {} end,
+                triggerEnd = function() return nil end,
+                name = function() return "The Boar Hunt" end,
+            },
+            Npc = { spawns = function(id) return npcs[id][2] end, name = function(id) return npcs[id][1] end },
+            Object = { spawns = function() return { [12] = { { 50, 50 } } } end, name = function() return "Boar Trap" end },
+            Item = { npcDrops = function() return { 302 } end, objectDrops = function() return nil end },
+            ObjectiveFirst = {},
+            Support = { Get = function(name)
+                return name == "ZoneDB" and { private = { areaIdToUiMapId = "return { [12] = 100 }",
+                    subZoneToParentZone = "return { [13] = 12 }" } } or nil
+            end },
+        }
+        _G.GetNumQuestLogEntries = function() return 2 end
+        _G.GetQuestLogTitle = function(i)
+            if i == 1 then return "Elwynn", nil, nil, true end -- a header
+            return "The Boar Hunt", 5, nil, false, nil, nil, nil, 7
+        end
+        _G.C_QuestLog = { GetQuestObjectives = function()
+            return { { finished = false }, { finished = true }, { finished = false } }
+        end }
+    end
+
+    it("with QuestieDB, works out where each objective still to do can be done", function()
+        fakeQuestieDB()
+        assert.are.equal("questiedb", ns.Questie_Source())
+        local byTarget = {}
+        for _, o in ipairs(ns.Questie_Objectives()) do
+            byTarget[o.target] = byTarget[o.target] or {}
+            table.insert(byTarget[o.target], o)
+        end
+        assert.are.equal(2, #byTarget["Young Boar"]) -- both spawns, a sword
+        assert.are.equal("Interface\\Cursor\\Attack", byTarget["Young Boar"][1].point.pin.texture)
+        assert.is_nil(byTarget["Boar Trap"]) -- done
+        local ribs = byTarget["Old Boar"][1] -- the ribs: where their dropper spawns, a bag
+        assert.are.equal("Interface\\Cursor\\Pickup", ribs.point.pin.texture)
+        assert.are.equal("The Boar Hunt", ribs.quest)
+        assert.are.equal(At(0.1, 0.1).x, ribs.point.x)
+    end)
+
+    it("with QuestieDB, Questie's own icons are used when it runs", function()
+        fakeQuestieDB()
+        _G.Questie = { usedIcons = { [1] = "slay.blp", [2] = "loot.blp" } }
+        local o = ns.Questie_Objectives()[1]
+        assert.matches("%.blp$", o.point.pin.texture)
+    end)
+
+    it("leaves out a quest already complete, and QuestieDB of another contract", function()
+        fakeQuestieDB()
+        _G.GetQuestLogTitle = function(i)
+            if i == 1 then return "Elwynn", nil, nil, true end
+            return "The Boar Hunt", 5, nil, false, nil, 1, nil, 7
+        end
+        assert.are.same({}, ns.Questie_Objectives())
+        _G.LibQuestieDB.RequireContract = function() return false end
+        ns.Questie_Reset()
+        assert.is_nil(ns.Questie_Source())
     end)
 
     it("without Questie there is nothing, and its layer is greyed out", function()
@@ -60,6 +130,7 @@ describe("QuestieBridge", function()
     it("skips a pooled frame that now belongs to another quest", function()
         fakeQuestie()
         _G.NavegaoQuestieIcon4.data.Id = 42
+        ns.Questie_Reset()
         assert.are.equal(2, #ns.Questie_Objectives())
     end)
 

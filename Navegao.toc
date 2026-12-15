@@ -7,7 +7,7 @@
 ## Version: 0.1.0
 ## SavedVariables: NavegaoDB
 ## SavedVariablesPerCharacter: NavegaoCharDB
-## OptionalDeps: TomTom, Questie
+## OptionalDeps: TomTom, Questie, QuestieDB
 ## IconTexture: Interface\AddOns\Navegao\Icons\Navegao.png
 ## X-Category: Map
 
