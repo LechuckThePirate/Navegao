@@ -64,6 +64,27 @@ node tools/wago_taxi.mjs                  # regenerate Data/Forever/Taxi.lua
 Deploy for testing: copy the addon files (no tests, tools) into
 `D:\Games\World of Warcraft\_forever_\Interface\AddOns\Navegao`, then `/reload`.
 
+## Infra and release
+
+- **CI:** `.github/workflows/ci.yml` (luacheck + busted on every push). Actions are pinned by commit SHA; Dependabot
+  (`.github/dependabot.yml`) updates them weekly.
+- **CurseForge:** project "Navegao!!: Forever", id **1878043** (`## X-Curse-Project-ID` in `Navegao.toc`),
+  https://www.curseforge.com/wow/addons/navegao-forever. Its page text is `CURSEFORGE_DESCRIPTION.md` (pasted by hand in
+  the project's Description tab, Markdown), kept out of the package by `.pkgmeta` with tests, tools and images.
+- **Screenshots:** `/navegao shots` in game, `/reload`, then `node tools/shots.mjs` puts them in
+  `images/screencaps/*.png`. On a push to master touching that path (or `gh workflow run sync-media.yml`),
+  `.github/workflows/sync-media.yml` optimizes and rsyncs them to
+  `https://media.joanvilarino.online/navegao/images/screencaps/`, which `CURSEFORGE_DESCRIPTION.md` references. Secret
+  `NAVEGAO_MEDIA_SSH_KEY`: the key of `navegao-deploy` on the maintainer's VPS, a user that can only rrsync into
+  `/srv/embolsao-media/navegao` (as Completao's `completao-deploy`). Never add a write deploy key to this repo.
+- **Release** (only when asked): `CF_API_KEY` belongs to the `release` environment, which only `master` and `v*` tags can
+  use. On `master`, one commit `chore: release X.Y.Z` (`X.Y.Z-beta` for a beta) that bumps `## Version` in `Navegao.toc`
+  (never with the suffix) and renames `## Unreleased` to the version in `CHANGELOG.md`. Then `git tag vX.Y.Z`, push
+  `master` and the tag, and run `gh workflow run release.yml --repo LechuckThePirate/Navegao --ref vX.Y.Z`
+  (workflow_dispatch; BigWigsMods/packager uploads to CurseForge and creates the GitHub release). Watch with
+  `gh run watch`. A tag containing `alpha`/`beta` goes out as a GitHub pre-release and a CurseForge Beta file, any
+  other as "Latest" and a CurseForge Release file.
+
 ## Code conventions
 
 - Lua 5.1. `local _, ns = ...` in every file; no new globals beyond `.luacheckrc`'s.
