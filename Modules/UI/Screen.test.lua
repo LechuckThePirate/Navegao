@@ -270,7 +270,9 @@ describe("Screen", function()
             for _ = 1, 20 do s.map._scripts.OnMouseWheel(s.map, -1) end
             assert.are.equal(0, ns.Screen_View().angle)
             assert.are.equal(1, s.player.arrow._set.SetRotation[1])
+            assert.matches("zoomed in closer", s.controls.heading.tipLine, 1, true)
         end)
+
     end)
 
     describe("zoom", function()
@@ -382,6 +384,20 @@ describe("Screen", function()
             assert.near(At(0.5, 0.5).y, ns.Screen_View().y, 1e-6)
             assert.are.equal("on", s.controls.auto.state)
             assert.are.equal("Smart zoom", s.controls.auto.tip)
+        end)
+
+        it("heading up, a long leg is framed near enough for the map to turn", function()
+            ns.SetOption("headingUp", true)
+            WowMock.facing = 1
+            for tx = 25, 45 do -- land all the way
+                for ty = 25, 45 do ns.MINIMAP_TILES[0][tx * 100 + ty] = 500000 + tx * 100 + ty end
+            end
+            local s = openSmart()
+            ns.Route_Set({ c = 0, x = -4000, y = -1000, title = "Far" }) -- 3000 yards south
+            settle()
+            assert.near(4000, span(), 1)
+            assert.are.equal(-1, ns.Screen_View().angle)
+            assert.is_nil(s.controls.heading.tipLine:find("|cffffd100", 1, true))
         end)
 
         it("a short leg is not zoomed in past 300 yards across", function()

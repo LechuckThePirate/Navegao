@@ -79,6 +79,8 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["See the whole route"] = "Ver todo el recorrido",
     ["North up"] = "Norte arriba",
     ["Heading up"] = "Rumbo arriba",
+    ["Turns again once centered on you."] = "Vuelve a girar al centrarte.",
+    ["Turns again when zoomed in closer."] = "Vuelve a girar al acercar el zoom.",
     ["No route. Alt-click the map to add a stop."] = "Sin ruta. Alt+clic en el mapa para añadir una parada.",
     ["Left-click: show or hide the window"] = "Clic izquierdo: mostrar u ocultar la ventana",
     ["Right-click: options"] = "Clic derecho: opciones",

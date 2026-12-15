@@ -130,6 +130,8 @@ end
 -- [0.5, 2], so it never gets extreme. Heading up the tiles are turned one by one instead, each around its own
 -- center, so that is done only for the few of a near view (a farther one shows north up).
 local HEADING_MIN_PX = 24 -- heading up only while a tile is at least this big
+-- ...and up to this many yards across: the drawn map (which doesn't turn) gives way to the tiles until then.
+local HEADING_MAX_SPAN = 4000
 -- The drawn map (DrawnMap.lua) takes over from the minimap as the map zooms out: from DRAWN_FROM yards across it
 -- shows over the tiles, fading in, and from DRAWN_FULL it alone shows (the tiles, thousands far out, are hidden).
 local DRAWN_FROM, DRAWN_FULL = 2500, 5000
@@ -226,7 +228,7 @@ end
 local function drawWorld(w, h)
     local canvas = screen.canvas
     local drawn = math.max(0, math.min(1, (w / view.scale - DRAWN_FROM) / (DRAWN_FULL - DRAWN_FROM)))
-    local turn = view.angle ~= 0 and drawn == 0 and TILE * view.scale >= HEADING_MIN_PX
+    local turn = view.angle ~= 0 and w / view.scale <= HEADING_MAX_SPAN and TILE * view.scale >= HEADING_MIN_PX
     if not turn and view.angle ~= 0 then view.angle = 0 end -- too far out to turn: north up
     if turn then
         -- heading up: every tile in view placed and turned around its own center, in screen pixels
@@ -547,7 +549,9 @@ local function smartFrame(here, w)
     local hx, hy = ns.ToAtlas(here)
     local tx, ty = ns.ToAtlas(target)
     local d = math.sqrt((tx - hx) ^ 2 + (ty - hy) ^ 2)
-    local span = math.max(SMART_MIN, math.min(SMART_MAX, d * SMART_FIT))
+    -- (heading up it stays near enough to turn)
+    local most = headingUp() and math.min(SMART_MAX, HEADING_MAX_SPAN) or SMART_MAX
+    local span = math.max(SMART_MIN, math.min(most, d * SMART_FIT))
     local reach = math.min(d / 2, span * (0.5 - SMART_EDGE))
     local cx, cy = hx, hy
     if d > 0 then cx, cy = hx + (tx - hx) / d * reach, hy + (ty - hy) / d * reach end
@@ -606,10 +610,16 @@ function ns.Screen_Update()
     end
     screen.controls.center:SetEnabled(not follow) -- (greyed out while it already follows the player)
     local heading = screen.controls.heading
-    if heading.up ~= headingUp() then
-        heading.up = headingUp()
-        heading:SetIcon(heading.up and ICONS.headingUp or ICONS.northUp)
-        heading:SetTip(heading.up and L["Heading up"] or L["North up"], L["Click to switch."])
+    -- Heading up chosen but the map north up (exploring, or too far out): the button says so, in yellow.
+    local why = headingUp() and not turning and (not follow and L["Turns again once centered on you."]
+        or L["Turns again when zoomed in closer."]) or nil
+    local state = (headingUp() and "up" or "north") .. (why or "")
+    if heading.state ~= state then
+        heading.state = state
+        heading:SetIcon(headingUp() and ICONS.headingUp or ICONS.northUp)
+        heading:SetTip(headingUp() and L["Heading up"] or L["North up"],
+            why and ("|cffffd100" .. why .. "|r\n" .. L["Click to switch."]) or L["Click to switch."])
+        heading.icon:SetVertexColor(1, why and 0.75 or 1, why and 0.2 or 1)
     end
     local smart = ns.Screen_SmartState()
     local auto = screen.controls.auto

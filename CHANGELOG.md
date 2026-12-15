@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: "Heading up" left the map north up on long legs: the smart zoom went out past where the map can turn. Heading
+  up it now stays near enough (and the map turns out to 4000 yards across instead of 2500). When the map can't turn
+  (exploring, or zoomed far out) the button goes yellow and its tooltip says why.
 - New: quest objectives on Navegao's map ("Show" > "Quest objectives (Questie)": the swords to slay, the bags to
   loot...) and in the search, by the target's name or the quest's, each target once at its spot nearest you. With
   QuestieDB installed (Questie itself not needed) Navegao works them out from your quest log, only the objectives
