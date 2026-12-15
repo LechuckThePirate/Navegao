@@ -71,6 +71,12 @@ Deploy for testing: copy the addon files (no tests, tools) into
 - **CurseForge:** project "Navegao!!: Forever", id **1878043** (`## X-Curse-Project-ID` in `Navegao.toc`),
   https://www.curseforge.com/wow/addons/navegao-forever. Its page text is `CURSEFORGE_DESCRIPTION.md` (pasted by hand in
   the project's Description tab, Markdown), kept out of the package by `.pkgmeta` with tests, tools and images.
+- **Screenshots:** `/navegao shots` in game, `/reload`, then `node tools/shots.mjs` puts them in
+  `images/screencaps/*.png`. On a push to master touching that path (or `gh workflow run sync-media.yml`),
+  `.github/workflows/sync-media.yml` optimizes and rsyncs them to
+  `https://media.joanvilarino.online/navegao/images/screencaps/`, which `CURSEFORGE_DESCRIPTION.md` references. Secret
+  `NAVEGAO_MEDIA_SSH_KEY`: the key of `navegao-deploy` on the maintainer's VPS, a user that can only rrsync into
+  `/srv/embolsao-media/navegao` (as Completao's `completao-deploy`). Never add a write deploy key to this repo.
 - **Release** (only when asked): `CF_API_KEY` belongs to the `release` environment, which only `master` and `v*` tags can
   use. On `master`, one commit `chore: release X.Y.Z` (`X.Y.Z-beta` for a beta) that bumps `## Version` in `Navegao.toc`
   (never with the suffix) and renames `## Unreleased` to the version in `CHANGELOG.md`. Then `git tag vX.Y.Z`, push

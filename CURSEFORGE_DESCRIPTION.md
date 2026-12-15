@@ -5,6 +5,8 @@ the fastest way there from where you stand: on foot, by flight path, by boat or
 zeppelin, with your hearthstone when it helps, through as many stops as you
 like, in the order you choose. Then an arrow walks you there, leg by leg.
 
+![Navegao!!: the map and the route, in one window](https://media.joanvilarino.online/navegao/images/screencaps/main_window.png)
+
 ---
 
 ## Features
@@ -15,6 +17,8 @@ the client's own flight tables, and learns which ones your character has each
 time you open a flight master's map. It times each flight you take, so its
 estimates get better as you play. On a continent whose flight map you haven't
 opened yet, it takes your faction's capitals as known.
+
+![The whole route at once: on foot in gold, the flight in blue](https://media.joanvilarino.online/navegao/images/screencaps/whole_route.png)
 
 ### Boats and zeppelins
 Every boat and zeppelin of the client, between the old ports and the new ones:
@@ -39,6 +43,8 @@ Not a straight line to the end: to the flight master, then from the landing on.
 With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, TomTom's
 arrow is given each leg instead.
 
+![Navegao's own arrow, pointing along the route](https://media.joanvilarino.online/navegao/images/screencaps/arrow.png)
+
 ### One window
 `/navegao` opens the sat-nav's own map on top and the route under it: what to do
 now, the time left, the legs and the stops. The map is the whole world, both
@@ -46,10 +52,14 @@ continents side by side, drawn from the game's minimap tiles, near or far. It
 follows you, north up or turning with you; drag it to look around, zoom as far
 in or out as you like, and a button fits the whole route in view.
 
+![The whole world, both continents side by side](https://media.joanvilarino.online/navegao/images/screencaps/world_far.png)
+
 ### Search
 The box at the top of the window finds quests in your log, flight masters, your
 home, docks, dungeons, points of interest, subzones and zones. **Enter** goes
 there, **Shift** adds it as a stop, **Ctrl** just looks.
+
+![Searching places, flight masters and quests](https://media.joanvilarino.online/navegao/images/screencaps/search.png)
 
 ### What the game's map shows, on yours
 Quests in your log, flight masters (known and not), points of interest, dungeon
@@ -57,8 +67,20 @@ entrances, your group, the map pin and your corpse -- pick them in the **Show**
 drop-down. With [Questie](https://www.curseforge.com/wow/addons/questie) or
 QuestieDB installed, the objectives still to do of the quests in your log too.
 
+![What the game's map shows, on Navegao's](https://media.joanvilarino.online/navegao/images/screencaps/show_menu.png)
+
 ### Route on the world map
 On foot in gold, flights in blue through every stop, the hearthstone in violet.
+
+![The route on the world map](https://media.joanvilarino.online/navegao/images/screencaps/world_map.png)
+
+### Options
+Follow roads, avoid mountains and cliffs, smart zoom (the map frames the leg under way) and TomTom's arrow
+instead of Navegao's, in the gear's drop-down. A minimap button opens the window (right click: the options).
+
+![The options](https://media.joanvilarino.online/navegao/images/screencaps/options.png)
+
+![The minimap button](https://media.joanvilarino.online/navegao/images/screencaps/minimap_button.png)
 
 ---
 
