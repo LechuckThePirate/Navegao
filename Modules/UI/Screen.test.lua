@@ -134,7 +134,7 @@ describe("Screen", function()
         WowMock.cursor = { 140, 100 }
         Elapse(0.05)
         assert.is_false(ns.Screen_IsFollowing())
-        assert.is_true(s.controls.center:IsShown())
+        assert.is_true(s.controls.center:IsEnabled())
         local view = ns.Screen_View()
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- dragged right: the view moved west (+y)
         s.map._scripts.OnMouseUp(s.map, "LeftButton")
@@ -143,6 +143,7 @@ describe("Screen", function()
         assert.near(-1000 + 40 / view.scale, view.y, 1e-6) -- exploring: the player's moves don't move it
         s.controls.center:Click()
         assert.is_true(ns.Screen_IsFollowing())
+        assert.is_false(s.controls.center:IsEnabled()) -- following: nothing to center
         assert.are.equal(At(0.6, 0.6).y, ns.Screen_View().y)
     end)
 
@@ -194,7 +195,6 @@ describe("Screen", function()
             ns.MINIMAP_TILES[1] = { [3333] = 777 }
             local s = open()
             local kx, ky = ns.ToAtlas(At(0.5, 0.5, 1))
-            s.controls.center:Hide()
             WowMock.cursor = { 0, 0 }
             s.map._scripts.OnMouseDown(s.map, "LeftButton")
             -- drag the view all the way to Kalimdor
@@ -312,7 +312,7 @@ describe("Screen", function()
             assert.near(200 - 30, sx, 1e-6) -- 30 px inside the edge
             assert.near(0, sy, 1e-6)
             assert.is_false(ns.Screen_IsFollowing())
-            assert.is_true(ns.Screen_Frame().controls.center:IsShown())
+            assert.is_true(ns.Screen_Frame().controls.center:IsEnabled())
         end)
 
         it("leaves the map alone when the stop is in sight", function()

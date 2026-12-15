@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Changed: every button of the window is an icon with a tooltip (show, options, zoom, smart zoom, north up / heading
-  up, center, the stops' up / down / remove, clear route); "Add where I stand" is gone, and "Clear route" only shows
+  up, center: a crosshair always under the zoom, greyed out while the map follows you, the stops' up / down /
+  remove, clear route); "Add where I stand" is gone, and "Clear route" only shows
   when there is a route.
 - New: on a continent whose flight map your character hasn't opened yet, the route takes your faction's capitals'
   flight masters (Stormwind, Ironforge, Rut'theran; Orgrimmar, Thunder Bluff, Undercity) as known instead of

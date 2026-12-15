@@ -33,7 +33,7 @@ local ICONS = {
     auto = { texture = "Interface\\Icons\\Ability_Hunter_EagleEye", coords = ns.ICON_TRIM },
     northUp = { texture = "Interface\\Minimap\\CompassNorthTag" },
     headingUp = { texture = "Interface\\Minimap\\MinimapArrow" },
-    center = { texture = "Interface\\Icons\\Ability_Tracking", coords = ns.ICON_TRIM },
+    center = { texture = "Interface\\Cursor\\Crosshairs", color = { 1, 0.95, 0.75 } }, -- the circle with the cross
 }
 local SMART_TIPS = { on = L["On: the map frames the leg under way."], held = L["Held until the next leg (you zoomed)."],
     off = L["Off."] }
@@ -604,7 +604,7 @@ function ns.Screen_Update()
     else
         screen.player:Hide()
     end
-    screen.controls.center:SetShown(not follow)
+    screen.controls.center:SetEnabled(not follow) -- (greyed out while it already follows the player)
     local heading = screen.controls.heading
     if heading.up ~= headingUp() then
         heading.up = headingUp()
@@ -824,8 +824,8 @@ local function create()
         ns.Screen_Update()
     end)
     controls.heading:SetPoint("TOPLEFT", 6, -6)
-    controls.center = ns.IconButton(controls, 28, ICONS.center, L["Center on you"], function() ns.Screen_Center() end)
-    controls.center:SetPoint("BOTTOM", 0, 6)
+    controls.center = ns.IconButton(controls, 24, ICONS.center, L["Center on you"], function() ns.Screen_Center() end)
+    controls.center:SetPoint("TOP", controls.auto, "BOTTOM", 0, -3)
     screen.controls = controls
 
     local grip = CreateFrame("Button", nil, screen)
