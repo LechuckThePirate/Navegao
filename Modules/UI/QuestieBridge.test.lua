@@ -99,6 +99,22 @@ describe("QuestieBridge", function()
         assert.matches("7 The Boar Hunt: monster 301:2, object(done) 401:1, item 501:1", text, 1, true)
     end)
 
+    it("reads the log through C_QuestLog.GetInfo where the client has it (Forever), IsComplete too", function()
+        fakeQuestieDB()
+        _G.GetQuestLogTitle, _G.GetNumQuestLogEntries = nil, nil
+        local complete = false
+        _G.C_QuestLog.GetNumQuestLogEntries = function() return 2 end
+        _G.C_QuestLog.GetInfo = function(i)
+            if i == 1 then return { title = "Elwynn", isHeader = true, questID = 0 } end
+            return { title = "The Boar Hunt", questID = 7, isHeader = false }
+        end
+        _G.C_QuestLog.IsComplete = function() return complete end
+        assert.are.equal(3, #ns.Questie_Objectives()) -- two boars, one dropper of the ribs
+        complete = true
+        ns.Questie_Reset()
+        assert.are.same({}, ns.Questie_Objectives())
+    end)
+
     it("with QuestieDB, Questie's own icons are used when it runs", function()
         fakeQuestieDB()
         _G.Questie = { usedIcons = { [1] = "slay.blp", [2] = "loot.blp" } }

@@ -153,14 +153,31 @@ local function objectivesOf(questID)
     return list
 end
 
--- The quests in the log not yet complete: { id, title }.
+-- The quests in the log not yet complete: { id, title }. Forever has C_QuestLog.GetInfo and no GetQuestLogTitle;
+-- other classic clients the other way round. (Only read: an addon writing to C_QuestLog taints the game's UI.)
+local function complete(questID, flag)
+    if flag == 1 or flag == true then return true end
+    local isComplete = C_QuestLog and C_QuestLog.IsComplete
+    return isComplete ~= nil and isComplete(questID) == true
+end
+
 local function questLog()
     local out = {}
-    if not (GetNumQuestLogEntries and GetQuestLogTitle) then return out end
-    for i = 1, (GetNumQuestLogEntries()) or 0 do
-        local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
-        if questID and questID > 0 and not isHeader and isComplete ~= 1 then
+    local function add(questID, title, isHeader, isComplete)
+        if questID and questID > 0 and not isHeader and not complete(questID, isComplete) then
             out[#out + 1] = { id = questID, title = title }
+        end
+    end
+    local log = C_QuestLog
+    if log and log.GetNumQuestLogEntries and log.GetInfo then
+        for i = 1, (log.GetNumQuestLogEntries()) or 0 do
+            local info = log.GetInfo(i)
+            if info then add(info.questID, info.title, info.isHeader, info.isComplete) end
+        end
+    elseif GetNumQuestLogEntries and GetQuestLogTitle then
+        for i = 1, (GetNumQuestLogEntries()) or 0 do
+            local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+            add(questID, title, isHeader, isComplete)
         end
     end
     return out
@@ -289,7 +306,10 @@ function ns.Questie_Diagnose()
         end
         say("%d %s: %s", q.id, tostring(q.title), #parts > 0 and table.concat(parts, ", ") or "no objectives in QuestieDB")
     end
-    if #questLog() == 0 then say("no quest read from the log (GetQuestLogTitle: %s)", tostring(GetQuestLogTitle ~= nil)) end
+    if #questLog() == 0 then
+        say("no quest read from the log (C_QuestLog.GetInfo: %s, GetQuestLogTitle: %s)",
+            tostring(C_QuestLog ~= nil and C_QuestLog.GetInfo ~= nil), tostring(GetQuestLogTitle ~= nil))
+    end
     return lines
 end
 
