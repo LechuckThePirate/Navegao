@@ -90,6 +90,15 @@ describe("QuestieBridge", function()
         assert.are.equal(At(0.1, 0.1).x, ribs.point.x)
     end)
 
+    it("/navegao objectives says what each step finds", function()
+        fakeQuestieDB()
+        SlashCmdList.NAVEGAO("objectives")
+        local text = table.concat(WowMock.printed, "\n")
+        assert.matches("source: questiedb", text, 1, true)
+        assert.matches("areas with a map: 2", text, 1, true)
+        assert.matches("7 The Boar Hunt: monster 301:2, object(done) 401:1, item 501:1", text, 1, true)
+    end)
+
     it("with QuestieDB, Questie's own icons are used when it runs", function()
         fakeQuestieDB()
         _G.Questie = { usedIcons = { [1] = "slay.blp", [2] = "loot.blp" } }

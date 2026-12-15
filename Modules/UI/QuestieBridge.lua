@@ -253,12 +253,44 @@ function ns.Questie_Objectives()
     if questieDB() then
         local ok, found = pcall(fromQuestieDB)
         list = ok and found or {}
+        if not ok and not ns.questieError then -- said once, so the player can tell
+            ns.questieError = tostring(found)
+            print("|cff5fd3f0Navegao!!|r QuestieDB: " .. ns.questieError)
+        end
     else
         local map = questieMap()
         list = map and fromQuestie(map) or {}
     end
     last, lastAt = list, GetTime()
     return list
+end
+
+-- What each step finds, for /navegao objectives: the source, then a line per quest in the log.
+function ns.Questie_Diagnose()
+    local lines = {}
+    local function say(fmt, ...) lines[#lines + 1] = fmt:format(...) end
+    local lib = LibQuestieDB
+    say("LibQuestieDB: %s, contract 4: %s, Questie: %s, source: %s", tostring(type(lib) == "table"),
+        tostring(type(lib) == "table" and lib.RequireContract and lib.RequireContract(QUESTIEDB_CONTRACT)),
+        tostring(questieMap() ~= nil), tostring(ns.Questie_Source()))
+    if ns.questieError then say("error: %s", ns.questieError) end
+    if not questieDB() then return lines end
+    local n = 0
+    mapOfArea(0) -- (builds the table)
+    for _ in pairs(areaToMap or {}) do n = n + 1 end
+    say("areas with a map: %d", n)
+    for _, q in ipairs(questLog()) do
+        local objectives = objectivesOf(q.id)
+        local parts = {}
+        for i, o in ipairs(objectives) do
+            local ok, places = pcall(placesOf, o)
+            parts[#parts + 1] = ("%s%s %s:%s"):format(o.type, finished(q.id, i) and "(done)" or "", tostring(o.id),
+                ok and tostring(#places) or ("ERR " .. tostring(places)))
+        end
+        say("%d %s: %s", q.id, tostring(q.title), #parts > 0 and table.concat(parts, ", ") or "no objectives in QuestieDB")
+    end
+    if #questLog() == 0 then say("no quest read from the log (GetQuestLogTitle: %s)", tostring(GetQuestLogTitle ~= nil)) end
+    return lines
 end
 
 -- Forgets what was worked out (the tests, a QuestieDB loaded late).
