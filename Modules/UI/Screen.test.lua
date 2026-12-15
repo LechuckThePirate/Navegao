@@ -127,6 +127,19 @@ describe("Screen", function()
         assert.near(400 / 120000, ns.Screen_View().scale, 1e-9) -- the whole world
     end)
 
+    it("the route section's map button fits the whole route in the map, and stops following", function()
+        ns.Route_Add(At(0.5, 0.1)) -- 800 yards north
+        ns.Route_Add(At(0.1, 0.1)) -- then 800 west
+        local s = open()
+        ns.Panel_Frame().overview:Click()
+        local view = ns.Screen_View()
+        assert.is_false(ns.Screen_IsFollowing())
+        assert.near(400 / (800 * 1.2), view.scale, 1e-6)
+        assert.near(At(0.3, 0.3).x, view.x, 1e-6) -- the middle of the player and both stops
+        assert.near(At(0.3, 0.3).y, view.y, 1e-6)
+        assert.is_true(s.controls.center:IsEnabled())
+    end)
+
     it("dragging stops following; Center follows again", function()
         local s = open()
         WowMock.cursor = { 100, 100 }

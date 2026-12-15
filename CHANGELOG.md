@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: a map button under the route shows the whole route at once (you, every leg and every stop, fitted in the
+  map); the crosshair goes back to following you.
 - Changed: every button of the window is an icon with a tooltip (show, options, zoom, smart zoom, north up / heading
   up, center: a crosshair always under the zoom, greyed out while the map follows you, the stops' up / down /
   remove, clear route); "Add where I stand" is gone, and "Clear route" only shows

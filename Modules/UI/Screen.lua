@@ -667,6 +667,42 @@ function ns.Screen_LookAt(p)
     gliding = { fromX = view.x, fromY = view.y, toX = ax, toY = ay, t = 0 }
 end
 
+-- Shows the whole route: the player, every leg's way (flights as they fly, walks along their paths) and every stop,
+-- fitted in the map with a margin, north up. It stops following the player (the crosshair brings that back).
+local FIT_MARGIN = 1.2
+function ns.Screen_FitRoute()
+    if not (screen and screen:IsShown() and view) then return false end
+    local route = ns.Route()
+    local x1, x2, y1, y2
+    local function add(p)
+        if not p then return end
+        local ax, ay = ns.ToAtlas(p) -- (not `p and ns.ToAtlas(p)`: `and` keeps only the first value)
+        if not ax then return end
+        x1, x2 = math.min(x1 or ax, ax), math.max(x2 or ax, ax)
+        y1, y2 = math.min(y1 or ay, ay), math.max(y2 or ay, ay)
+    end
+    add(ns.PlayerPoint())
+    for _, leg in ipairs(route and route.legs or {}) do
+        if leg.kind == "fly" then
+            for _, p in ipairs(ns.FlightLine(leg)) do add(p) end
+        else
+            for _, p in ipairs(leg.path or {}) do add(p) end
+            add(leg.from)
+        end
+        add(leg.to)
+    end
+    for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    if not x1 then return false end
+    local w, h = size()
+    local across, down = math.max(y2 - y1, 1) * FIT_MARGIN, math.max(x2 - x1, 1) * FIT_MARGIN -- (east-west, north-south)
+    follow, gliding, smartAt = false, nil, nil
+    view.angle = 0
+    setScale(math.min(w / across, h / down))
+    view.x, view.y = (x1 + x2) / 2, (y1 + y2) / 2
+    ns.Screen_Update()
+    return true
+end
+
 -- Back to following the player.
 function ns.Screen_Center()
     follow, gliding = true, nil

@@ -18,6 +18,7 @@ local ICONS = {
     down = { texture = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", coords = { 0.2, 0.8, 0.2, 0.8 } },
     remove = { texture = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" },
     clear = { texture = "Interface\\Icons\\Spell_Shadow_SacrificialShield", coords = ns.ICON_TRIM },
+    overview = { texture = "Interface\\Icons\\INV_Misc_Map_01", coords = ns.ICON_TRIM },
 }
 
 -- A font string that spans the section from left to right, at `y` from its top.
@@ -49,6 +50,9 @@ function ns.Panel_Attach(parent)
     section.hint:SetWordWrap(true)
 
     section.clear = ns.IconButton(section, 22, ICONS.clear, L["Clear route"], function() ns.Route_Clear() end)
+    section.overview = ns.IconButton(section, 22, ICONS.overview, L["See the whole route"],
+        function() ns.Screen_FitRoute() end)
+    section.overview:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
     return section
 end
 
@@ -154,6 +158,7 @@ function ns.Panel_Refresh()
     section.clear:ClearAllPoints()
     section.clear:SetPoint("TOPLEFT", 8, y - 4)
     section.clear:SetShown(#stops > 0)
+    section.overview:SetShown(#stops > 0)
     section:SetHeight(-y + (#stops > 0 and 34 or 8))
 end
 

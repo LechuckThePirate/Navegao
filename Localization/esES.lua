@@ -75,6 +75,7 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Move up"] = "Subir",
     ["Move down"] = "Bajar",
     ["Clear the search"] = "Borrar la búsqueda",
+    ["See the whole route"] = "Ver todo el recorrido",
     ["North up"] = "Norte arriba",
     ["Heading up"] = "Rumbo arriba",
     ["No route. Alt-click the map to add a stop."] = "Sin ruta. Alt+clic en el mapa para añadir una parada.",
