@@ -18,7 +18,7 @@ local ROW_H = 20
 -- Which kind comes first among results that match equally well.
 local KIND_RANK = { quest = 1, taxi = 2, home = 3, dock = 4, dungeon = 5, place = 6, zone = 7, poi = 8, pin = 9 }
 
-local ICON_TRIM = { 0.08, 0.92, 0.08, 0.92 } -- the border of the game's spell and item icons, cut off
+local ICON_TRIM = ns.ICON_TRIM
 local ICONS = {
     taxi = { texture = "Interface\\TaxiFrame\\UI-Taxi-Icon-Green" },
     taxiUnknown = { texture = "Interface\\TaxiFrame\\UI-Taxi-Icon-Gray" },
@@ -385,9 +385,15 @@ function ns.Search_Attach(parent, anchor)
     bar.clear = CreateFrame("Button", nil, bar)
     bar.clear:SetSize(16, 16)
     bar.clear:SetPoint("RIGHT", -5, 0)
-    bar.clear.x = bar.clear:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    bar.clear.x:SetPoint("CENTER")
-    bar.clear.x:SetText("x")
+    bar.clear:SetNormalTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+    bar.clear:SetHighlightTexture("Interface\\FriendsFrame\\ClearBroadcastIcon", "ADD")
+    bar.clear.tip = L["Clear the search"]
+    bar.clear:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(self.tip, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    bar.clear:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bar.clear:SetScript("OnClick", function()
         bar.box:SetText("")
         bar.box:SetFocus()

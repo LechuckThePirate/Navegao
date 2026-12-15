@@ -27,6 +27,7 @@ Modules\Travel\Hearth.lua
 Modules\Travel\Terrain.lua
 Modules\Travel\Planner.lua
 Modules\Nav\Route.lua
+Modules\UI\Widgets.lua
 Modules\UI\Arrow.lua
 Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua

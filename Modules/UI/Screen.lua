@@ -24,6 +24,19 @@ local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep wat
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
+-- the buttons' icons
+local ICONS = {
+    show = { texture = "Interface\\Icons\\Spell_Holy_MindVision", coords = ns.ICON_TRIM },
+    options = { texture = "Interface\\Icons\\INV_Misc_Gear_01", coords = ns.ICON_TRIM },
+    zoomIn = { texture = "Interface\\Minimap\\UI-Minimap-ZoomInButton-Up" },
+    zoomOut = { texture = "Interface\\Minimap\\UI-Minimap-ZoomOutButton-Up" },
+    auto = { texture = "Interface\\Icons\\Ability_Hunter_EagleEye", coords = ns.ICON_TRIM },
+    northUp = { texture = "Interface\\Minimap\\CompassNorthTag" },
+    headingUp = { texture = "Interface\\Minimap\\MinimapArrow" },
+    center = { texture = "Interface\\Icons\\Ability_Tracking", coords = ns.ICON_TRIM },
+}
+local SMART_TIPS = { on = L["On: the map frames the leg under way."], held = L["Held until the next leg (you zoomed)."],
+    off = L["Off."] }
 
 -- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
 -- ends up some 4000 yards west of the Eastern Kingdoms' west coast, their middles level.
@@ -592,10 +605,22 @@ function ns.Screen_Update()
         screen.player:Hide()
     end
     screen.controls.center:SetShown(not follow)
-    screen.controls.heading:SetText(headingUp() and L["Heading up"] or L["North up"])
+    local heading = screen.controls.heading
+    if heading.up ~= headingUp() then
+        heading.up = headingUp()
+        heading:SetIcon(heading.up and ICONS.headingUp or ICONS.northUp)
+        heading:SetTip(heading.up and L["Heading up"] or L["North up"], L["Click to switch."])
+    end
     local smart = ns.Screen_SmartState()
-    screen.controls.auto:SetText((smart == "on" and "|cff33ff33" or smart == "held" and "|cffffd100" or "|cff999999")
-        .. L["Auto"] .. "|r")
+    local auto = screen.controls.auto
+    if auto.state ~= smart then
+        auto.state = smart
+        auto.icon:SetDesaturated(smart == "off")
+        auto.icon:SetVertexColor(1, smart == "held" and 0.75 or 1, smart == "held" and 0.2 or 1)
+        auto.edge:SetColorTexture(smart == "on" and 0.3 or 0.37, smart == "on" and 1 or 0.83, smart == "on" and 0.3 or 0.94,
+            smart == "off" and 0.3 or 0.8)
+        auto:SetTip(L["Smart zoom"], SMART_TIPS[smart])
+    end
     ns.Panel_Refresh()
 end
 
@@ -682,13 +707,6 @@ local function cursorPoint()
     return ns.FromAtlas(ns.ViewToWorld(view, cursorOffset()))
 end
 
-local function button(parent, text, w, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 20)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
-end
 
 local function create()
     screen = CreateFrame("Frame", "NavegaoScreen", UIParent, "BackdropTemplate")
@@ -727,10 +745,10 @@ local function create()
     local close = CreateFrame("Button", nil, title, "UIPanelCloseButton")
     close:SetPoint("RIGHT", 4, 0)
     close:SetScript("OnClick", function() ns.Screen_Toggle() end)
-    title.show = button(title, L["Show"] .. " v", 80, function(self) ns.Layers_Menu(self) end)
+    title.show = ns.IconButton(title, 20, ICONS.show, L["Show"], function(self) ns.Layers_Menu(self) end)
     title.show:SetPoint("RIGHT", close, "LEFT", -2, 0)
-    title.options = button(title, L["Options"] .. " v", 80, function(self) ns.Options_Menu(self) end)
-    title.options:SetPoint("RIGHT", title.show, "LEFT", -2, 0)
+    title.options = ns.IconButton(title, 20, ICONS.options, L["Options"], function(self) ns.Options_Menu(self) end)
+    title.options:SetPoint("RIGHT", title.show, "LEFT", -4, 0)
     screen.title = title
 
     -- the search box under the title; the route at the bottom (its height follows its content); the map fills the rest
@@ -795,18 +813,18 @@ local function create()
     local controls = CreateFrame("Frame", nil, map)
     controls:SetAllPoints()
     controls:SetFrameLevel(overlay:GetFrameLevel() + 10)
-    controls.zoomIn = button(controls, "+", 24, function() ns.Screen_Zoom(1) end)
+    controls.zoomIn = ns.IconButton(controls, 24, ICONS.zoomIn, L["Zoom in"], function() ns.Screen_Zoom(1) end)
     controls.zoomIn:SetPoint("TOPRIGHT", -6, -6)
-    controls.zoomOut = button(controls, "-", 24, function() ns.Screen_Zoom(-1) end)
-    controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -2)
-    controls.auto = button(controls, L["Auto"], 40, function() ns.Screen_SmartZoom() end)
-    controls.auto:SetPoint("TOP", controls.zoomOut, "BOTTOM", -8, -2)
-    controls.heading = button(controls, L["North up"], 84, function()
+    controls.zoomOut = ns.IconButton(controls, 24, ICONS.zoomOut, L["Zoom out"], function() ns.Screen_Zoom(-1) end)
+    controls.zoomOut:SetPoint("TOP", controls.zoomIn, "BOTTOM", 0, -3)
+    controls.auto = ns.IconButton(controls, 24, ICONS.auto, L["Smart zoom"], function() ns.Screen_SmartZoom() end)
+    controls.auto:SetPoint("TOP", controls.zoomOut, "BOTTOM", 0, -3)
+    controls.heading = ns.IconButton(controls, 24, ICONS.northUp, L["North up"], function()
         ns.SetOption("headingUp", not headingUp())
         ns.Screen_Update()
     end)
     controls.heading:SetPoint("TOPLEFT", 6, -6)
-    controls.center = button(controls, L["Center"], 70, function() ns.Screen_Center() end)
+    controls.center = ns.IconButton(controls, 28, ICONS.center, L["Center on you"], function() ns.Screen_Center() end)
     controls.center:SetPoint("BOTTOM", 0, 6)
     screen.controls = controls
 
