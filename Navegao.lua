@@ -84,6 +84,8 @@ SlashCmdList.NAVEGAO = function(msg)
         ns.Search_Focus(rest ~= "" and rest or nil)
     elseif cmd == "objectives" or cmd == "objetivos" then
         for _, line in ipairs(ns.Questie_Diagnose()) do print2(line) end
+    elseif cmd == "shots" then
+        ns.Shots_Run() -- the screenshots of the CurseForge page (tools/shots.mjs crops them)
     elseif cmd == "minimap" then
         print2(ns.Minimap_Toggle() and L["Minimap button shown."] or L["Minimap button hidden."])
     elseif cmd == "arrow" and (rest == "own" or rest == "tomtom") then

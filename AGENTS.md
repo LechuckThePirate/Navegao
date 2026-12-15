@@ -43,6 +43,9 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
 - `Modules/UI/CompletaoBridge.lua` a click on a quest's pin (`pin.questID`: the log's quests, the objectives) opens it
   in Completao through its public `CompletaoAPI` (`HasQuest`, `ShowQuest`); a press that drags the map opens nothing.
+- `Modules/UI/Shots.lua` `/navegao shots`: the CurseForge page's screenshots, taken by itself scene by scene (the
+  player's own route), each scene's part of the screen noted in `NavegaoDB.shots`; after a `/reload`,
+  `node tools/shots.mjs` crops them into `images/screencaps/` (ffmpeg).
 - `Modules/UI/Widgets.lua` `ns.IconButton`: every button is an icon with a tooltip (`SetIcon`, `SetTip`), no text buttons.
 - `Modules/UI/MinimapButton.lua` the minimap button (`NavegaoCharDB.minimap`: angle, hide), `Icons/Navegao.png` the
   icon (256 x 256, round, cut from the art in `images/ai/` with ffmpeg; also the TOC's `IconTexture`).
