@@ -91,3 +91,5 @@ Deploy for testing: copy the addon files (no tests, tools) into
   `C_TaxiMap.GetAllTaxiNodes` at an open flight map gives `state` 0 current / 1 reachable / 2 unreachable.
 - `UnitPosition` returns world x (north), y (west), z, continent; the flight tables use the same coordinates.
 - `GetBindLocation` gives only the home's name: its place is learnt in game.
+- No `GetQuestLogTitle`: the quest log is read with `C_QuestLog.GetNumQuestLogEntries` / `GetInfo` / `IsComplete`
+  (only read: writing to `C_QuestLog` taints the game's UI).
