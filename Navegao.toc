@@ -7,7 +7,7 @@
 ## Version: 0.1.0
 ## SavedVariables: NavegaoDB
 ## SavedVariablesPerCharacter: NavegaoCharDB
-## OptionalDeps: TomTom, Questie, QuestieDB
+## OptionalDeps: TomTom, Questie, QuestieDB, Completao
 ## IconTexture: Interface\AddOns\Navegao\Icons\Navegao.png
 ## X-Category: Map
 
@@ -32,6 +32,7 @@ Modules\UI\Arrow.lua
 Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
 Modules\UI\QuestieBridge.lua
+Modules\UI\CompletaoBridge.lua
 Modules\UI\Layers.lua
 Modules\UI\Options.lua
 Modules\UI\MinimapButton.lua

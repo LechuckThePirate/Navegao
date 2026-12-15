@@ -56,6 +56,7 @@ ns.AddLocale({ "esES", "esMX" }, {
         "Pasar a TomTom el final de cada tramo en vez de mostrar la flecha propia de Navegao.",
     ["not installed"] = "no instalado",
     ["Quests in your log"] = "Misiones de tu registro",
+    ["Click to open the quest in Completao!!"] = "Clic para abrir la misión en Completao!!",
     ["Quest objectives (Questie)"] = "Objetivos de misión (Questie)",
     ["Flight masters"] = "Maestros de vuelo",
     ["not known"] = "sin descubrir",

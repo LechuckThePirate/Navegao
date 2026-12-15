@@ -203,6 +203,7 @@ local function fromQuestieDB()
                     local p = ns.Point(place.point.c, place.point.x, place.point.y, target) -- (the kept spawns are shared)
                     p.pin = { title = title and (target .. "\n|cffffd100" .. title .. "|r") or target,
                         texture = iconTexture(kind), size = 14 }
+                    p.pin.questID = q.id
                     out[#out + 1] = { point = p, questID = q.id, quest = title, target = target, icon = kind }
                 end
             end
@@ -238,6 +239,7 @@ local function fromQuestie(map)
                 if p then
                     p.pin = { title = quest and (target .. "\n|cffffd100" .. quest .. "|r") or target,
                         texture = Questie.usedIcons[data.Icon], size = 14 }
+                    p.pin.questID = questID
                     out[#out + 1] = { point = p, questID = questID, quest = quest, target = target, icon = data.Icon }
                 end
             end

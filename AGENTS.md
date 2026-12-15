@@ -41,6 +41,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   `ObjectiveFirst` hints); spawns per AreaID (already Forever's coordinates, 0-100) through
   `Support.Get("ZoneDB").private.areaIdToUiMapId` (Lua source strings, decoded once). Else Questie's own map icons
   (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
+- `Modules/UI/CompletaoBridge.lua` a click on a quest's pin (`pin.questID`: the log's quests, the objectives) opens it
+  in Completao through its public `CompletaoAPI` (`HasQuest`, `ShowQuest`); a press that drags the map opens nothing.
 - `Modules/UI/Widgets.lua` `ns.IconButton`: every button is an icon with a tooltip (`SetIcon`, `SetTip`), no text buttons.
 - `Modules/UI/MinimapButton.lua` the minimap button (`NavegaoCharDB.minimap`: angle, hide), `Icons/Navegao.png` the
   icon (256 x 256, round, cut from the art in `images/ai/` with ffmpeg; also the TOC's `IconTexture`).

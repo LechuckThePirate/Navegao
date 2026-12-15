@@ -361,7 +361,23 @@ local function showPinTooltip(self)
     if not self.title then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.title)
+    if ns.Completao_Has(self.questID) then GameTooltip:AddLine(L["Click to open the quest in Completao!!"], 0.4, 0.8, 1) end
     GameTooltip:Show()
+end
+
+-- A click on a quest's pin (not a drag of the map, which the press starts as well) opens the quest in Completao.
+local CLICK_SLOP = 4 -- pixels the cursor may move between press and release
+local function pinDown(self, which)
+    if which == "LeftButton" then self.pressedAt = { GetCursorPosition() } end
+end
+local function pinUp(self, which)
+    local at = self.pressedAt
+    self.pressedAt = nil
+    if which ~= "LeftButton" or not at or not self.questID then return end
+    local x, y = GetCursorPosition()
+    if math.abs(x - at[1]) <= CLICK_SLOP and math.abs(y - at[2]) <= CLICK_SLOP then
+        ns.Completao_ShowQuest(self.questID)
+    end
 end
 
 local function pinFrame(i)
@@ -374,6 +390,8 @@ local function pinFrame(i)
     if f.SetPropagateMouseClicks then f:SetPropagateMouseClicks(true) end
     f:SetScript("OnEnter", showPinTooltip)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:SetScript("OnMouseDown", pinDown)
+    f:SetScript("OnMouseUp", pinUp)
     pins[i] = f
     return f
 end
@@ -398,6 +416,7 @@ local function drawPins(w, h)
             local f = pinFrame(n)
             local icon = p.pin
             f.title = icon.title
+            f.questID = icon.questID
             f:SetSize(icon.size or 16, icon.size or 16)
             if icon.atlas and f.icon.SetAtlas then
                 f.icon:SetTexCoord(0, 1, 0, 1)

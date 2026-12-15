@@ -54,7 +54,7 @@ local function pin(p, title, icon)
 end
 
 -- Each layer: key, label, whether the client has what it needs, and the pins of one continent:
--- { point with .pin = { title, texture | atlas, coords, size, color, desaturated } }.
+-- { point with .pin = { title, texture | atlas, coords, size, color, desaturated, questID } }.
 ns.LAYERS = {
     {
         key = "quests", label = L["Quests in your log"],
@@ -66,7 +66,9 @@ ns.LAYERS = {
                 for _, q in ipairs(ok and list or {}) do
                     local ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.questID)
                     local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(q.questID)
-                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), questIcon(ready))
+                    local icon = questIcon(ready)
+                    icon.questID = q.questID -- (a click opens it in Completao)
+                    out[#out + 1] = pin(ns.PointFromMap(map, q.x, q.y), title or ("#" .. q.questID), icon)
                 end
             end
             return out
