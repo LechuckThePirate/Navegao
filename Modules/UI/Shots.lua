@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- /navegao shots: takes the screenshots of the CurseForge page by itself, as Completao's /completao shots does. It
 -- goes through the views one by one (the window following you, the whole route fitted in it, the world far out, the
--- search, the "Show" and options drop-downs, the arrow, the route on the world map and the minimap button), takes a
+-- search, the "Show" and options drop-downs, the arrow, and the route on the world map), takes a
 -- screenshot of each with the game's own Screenshot() and notes in the account's saved variables (NavegaoDB.shots,
 -- lines of "name|time|left|top|right|bottom") which part of the screen the view covers, as fractions of it. After a
 -- /reload, tools/shots.mjs finds the screenshots, crops them to those parts and puts them in images/screencaps/.
@@ -125,10 +125,6 @@ local function scenes(ctx)
         if WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
         ns.Screen_Show()
     end })
-    add({ name = "minimap_button", frames = function() return { _G.Minimap, _G.NavegaoMinimapButton } end,
-        pad = { 16, 16, 16, 16 }, setup = function()
-            if not ns.Minimap_IsShown() then return false end
-        end })
     return list
 end
 ns.Shots_Scenes = scenes

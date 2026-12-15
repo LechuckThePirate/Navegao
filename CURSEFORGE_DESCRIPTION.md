@@ -52,6 +52,8 @@ continents side by side, drawn from the game's minimap tiles, near or far. It
 follows you, north up or turning with you; drag it to look around, zoom as far
 in or out as you like, and a button fits the whole route in view.
 
+![Far out: a whole continent at a glance](https://media.joanvilarino.online/navegao/images/screencaps/world_far.png)
+
 ### Search
 The box at the top of the window finds quests in your log, flight masters, your
 home, docks, dungeons, points of interest, subzones and zones. **Enter** goes
@@ -77,8 +79,6 @@ Follow roads, avoid mountains and cliffs, smart zoom (the map frames the leg und
 instead of Navegao's, in the gear's drop-down. A minimap button opens the window (right click: the options).
 
 ![The options](https://media.joanvilarino.online/navegao/images/screencaps/options.png)
-
-![The minimap button](https://media.joanvilarino.online/navegao/images/screencaps/minimap_button.png)
 
 ---
 
