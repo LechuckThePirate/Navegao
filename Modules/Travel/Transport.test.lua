@@ -99,6 +99,42 @@ describe("Transport", function()
         assert.are.same({ "walk" }, kinds(ns.Route().legs))
     end)
 
+    it("knows the player boarded when they leave the dock faster than any mount, and keeps the ride", function()
+        StandAt(0.9, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        assert.are.same({ "walk", "boat", "walk" }, kinds(ns.Route().legs))
+        StandAt(0.95, 0.5) -- at the dock (the walk to it is still the first leg: no replan yet)
+        Elapse(0.5)
+        StandAt(0.99, 0.5) -- 80 yards in half a second: aboard
+        Elapse(0.5)
+        assert.is_true(ns.Route_Aboard())
+        assert.are.same({ "boat", "walk" }, kinds(ns.Route().legs))
+        assert.are.equal(1, ns.Route_Target().c) -- the arrow points where it goes, not back to the dock
+        ns.Route_Replan() -- (a stop changed, a flight master learnt...)
+        assert.are.same({ "boat", "walk" }, kinds(ns.Route().legs))
+    end)
+
+    it("after the loading screen, still aboard short of the dock, it keeps the ride", function()
+        StandAt(0.9, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        StandAt(0.12, 0.5, 1) -- on the other continent, the dock 140 yards ahead
+        FireEvent("PLAYER_ENTERING_WORLD")
+        assert.are.same({ "boat", "walk" }, kinds(ns.Route().legs))
+        StandAt(0.06, 0.5, 1) -- docked
+        Elapse(0.5)
+        assert.are.same({ "walk" }, kinds(ns.Route().legs))
+    end)
+
+    it("walking off the pier is not boarding: the arrow points back to it", function()
+        StandAt(0.95, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        Elapse(0.5)
+        StandAt(0.9, 0.5) -- 100 yards in ten seconds, on land
+        Elapse(10)
+        assert.is_false(ns.Route_Aboard())
+        assert.are.equal(0, ns.Route_Target().c)
+    end)
+
     it("draws the ride on the screen", function()
         StandAt(0.95, 0.5)
         ns.Route_Add(At(0.2, 0.5, 1))

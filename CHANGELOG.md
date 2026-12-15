@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: aboard a boat or zeppelin the route no longer sends you back to the dock or on foot from the deck: it learns
+  you boarded (leaving the dock faster than any mount, out over the sea, or arriving on the other continent after the
+  loading screen) and keeps the ride until it docks.
 - New: a search box at the top of the window: type a few letters and go. It finds the quests in your log (at the
   spot of the objective under way, or the turn-in), the flight masters, your hearthstone's home, the docks of the
   boats and zeppelins, dungeon entrances, the map's points of interest, the towns and places of every zone, and the
