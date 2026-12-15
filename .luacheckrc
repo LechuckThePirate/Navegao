@@ -26,6 +26,7 @@ read_globals = {
     "C_Container", "C_Map", "C_TaxiMap", "C_Timer", "CreateFrame", "CreateVector2D", "Enum", "GetCursorPosition",
     "GetBindLocation", "GetItemCooldown", "GetItemCount", "GetLocale", "GetPlayerFacing", "GetSubZoneText", "GetTime",
     "GetZoneText", "GetUnitSpeed", "IsAltKeyDown", "IsControlKeyDown", "IsShiftKeyDown", "TakeTaxiNode", "TomTom", "UIParent", "UnitFactionGroup", "UnitLevel", "UnitOnTaxi",
+    "GetCVar", "GetScreenHeight", "GetScreenWidth", "HideUIPanel", "Screenshot", "SetCVar", "ShowUIPanel", "time",
     "UnitPosition", "WorldMapFrame", "debugprofilestop", "geterrorhandler", "hooksecurefunc", "issecretvalue", "strtrim",
     "tinsert",
     "C_AreaPoiInfo", "C_DeathInfo", "C_Texture", "C_EncounterJournal", "C_QuestLog", "GameTooltip", "GetNumGroupMembers",
