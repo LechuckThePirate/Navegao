@@ -27,6 +27,32 @@ describe("Taxi", function()
         assert.is_false(ns.TaxiKnown(2))
     end)
 
+    it("takes its faction's capitals as known on a continent whose flight map it hasn't seen yet", function()
+        ns.TAXI_CAPITALS = { [1] = true, [3] = true, [4] = true }
+        ns.Taxi_Changed()
+        assert.is_true(ns.TaxiFlyable(1))
+        assert.is_true(ns.TaxiAssumed(1))
+        assert.is_false(ns.TaxiKnown(1)) -- (the map's pins still say what is really known)
+        assert.is_false(ns.TaxiFlyable(2)) -- not a capital
+        assert.is_false(ns.TaxiFlyable(4)) -- the other faction's
+        assert.is_not_nil(ns.TaxiTrip(1, 3))
+        -- the flight map seen: from then on only what it says
+        OpenFlightMap({ [2] = true }, 2)
+        assert.is_false(ns.TaxiFlyable(1))
+        assert.is_true(ns.TaxiFlyable(2))
+        assert.is_nil(ns.TaxiTrip(1, 3))
+    end)
+
+    it("plans a flight between capitals before the flight map is seen", function()
+        ns.TAXI_CAPITALS = { [1] = true, [3] = true }
+        ns.Taxi_Changed()
+        StandAt(0.1, 0.12)
+        local legs = ns.Plan(ns.PlayerPoint(), At(0.9, 0.12), { hearth = false })
+        local kinds = {}
+        for i, l in ipairs(legs) do kinds[i] = l.kind end
+        assert.are.same({ "walk", "fly", "walk" }, kinds)
+    end)
+
     it("only uses the masters of the player's faction", function()
         assert.is_true(ns.TaxiUsable(1))
         assert.is_false(ns.TaxiUsable(4))

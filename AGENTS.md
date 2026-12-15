@@ -18,7 +18,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Navegao.toc` lists the files in load order: `Localization/`, `Data/Forever/Taxi.lua`, `Modules/`, `Navegao.lua` (entry).
 - `Modules/Core/` settings (`NavegaoDB` account: measured flight times; `NavegaoCharDB` character: known flight
   masters, hearthstone home, stops, options) and `Geo.lua` (points in world coordinates: `{ c, x = north, y = west }`).
-- `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, trips timed via `TakeTaxiNode`),
+- `Modules/Travel/` `Taxi.lua` (flight graph, known masters learnt on `TAXIMAP_OPENED`, the capitals (`TAXI_CAPITALS`)
+  taken as known on a continent whose flight map is unseen (`ns.TaxiFlyable`), trips timed via `TakeTaxiNode`),
   `Transport.lua` (boats and zeppelins: docks, trips = half the loop's wait + the ride), `Hearth.lua`, `Planner.lua`
   (Dijkstra over start, goal, known masters, docks and home).
 - `Modules/Core/Work.lua` long work in slices (a coroutine, 4 ms a frame; `ns.Work_Yield` inside the long loops):

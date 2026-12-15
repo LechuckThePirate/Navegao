@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: on a continent whose flight map your character hasn't opened yet, the route takes your faction's capitals'
+  flight masters (Stormwind, Ironforge, Rut'theran; Orgrimmar, Thunder Bluff, Undercity) as known instead of
+  sending you everywhere on foot. Once you open a flight map there, only what it says counts.
 - Fix: aboard a boat or zeppelin the route no longer sends you back to the dock or on foot from the deck: it learns
   you boarded (leaving the dock faster than any mount, out over the sea, or arriving on the other continent after the
   loading screen) and keeps the ride until it docks.

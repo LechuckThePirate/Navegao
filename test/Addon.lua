@@ -77,6 +77,7 @@ function TestTaxi(ns)
         { 1, 3, 100, 1600, 0 }, { 3, 1, 100, 1600, 0 }, { 3, 2, 100, 1600, 0 }, { 2, 3, 100, 1600, 0 },
         { 4, 3, 100, 1600, 0 },
     }
+    ns.TAXI_CAPITALS = {} -- no capital taken as known, unless a test says which
     ns.TRANSPORTS = {} -- none, unless a test adds one (TestBoat)
     ns.TAXI_LINES = {} -- the legs fly straight, unless a test says how
     ns.STEEP, ns.ROUGH, ns.ROAD_GRID, ns.EXITS = {}, {}, {}, {} -- no terrain data: straight walks, unless a test gives some

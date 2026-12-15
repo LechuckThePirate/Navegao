@@ -70,12 +70,30 @@ function ns.TaxiSeen(c)
     return ns.char ~= nil and ns.char.taxiSeen[c] == true
 end
 
+-- The capitals' flight masters (Stormwind, Ironforge, Rut'theran for Darnassus; Orgrimmar, Thunder Bluff,
+-- Undercity): nearly every character knows its faction's. On a continent whose flight map the character has not
+-- opened yet (so nothing is known there), the planner takes them as known rather than send the player on foot.
+ns.TAXI_CAPITALS = { [2] = true, [6] = true, [27] = true, [23] = true, [22] = true, [11] = true }
+
+-- Whether the character can fly from or to this master: its faction's, and known (or a capital, as above).
+function ns.TaxiFlyable(id)
+    if not ns.TaxiUsable(id) then return false end
+    if ns.TaxiKnown(id) then return true end
+    local n = ns.TaxiNode(id)
+    return ns.TAXI_CAPITALS[id] == true and not ns.TaxiSeen(n.c)
+end
+
+-- Whether a master counts as known only for being a capital's (its continent's flight map not opened yet).
+function ns.TaxiAssumed(id)
+    return ns.TaxiFlyable(id) and not ns.TaxiKnown(id)
+end
+
 -- The flight masters the character can fly from or to, as a list of nodes.
 function ns.TaxiKnownNodes()
     build()
     local list = {}
     for id, n in pairs(nodes) do
-        if ns.TaxiKnown(id) and ns.TaxiUsable(id) then list[#list + 1] = n end
+        if ns.TaxiFlyable(id) then list[#list + 1] = n end
     end
     table.sort(list, function(a, b) return a.id < b.id end)
     return list
@@ -105,7 +123,7 @@ local function tripsFrom(from)
         done[u] = true
         for _, leg in ipairs(legs[u] or {}) do
             local v = leg.to
-            if ns.TaxiKnown(v) and ns.TaxiUsable(v) then
+            if ns.TaxiFlyable(v) then
                 local dv = du + leg.seconds + (u ~= from and HOP_TIME or 0)
                 if not best[v] or dv < best[v] then best[v], prev[v] = dv, u end
             end
@@ -130,7 +148,7 @@ end
 -- The trip from one known master to another: { seconds, hops = { node ids after `from` }, measured }; nil when the
 -- character can't fly it (a master unknown, or no known legs join them).
 function ns.TaxiTrip(from, to)
-    if from == to or not (ns.TaxiKnown(from) and ns.TaxiUsable(from) and ns.TaxiKnown(to) and ns.TaxiUsable(to)) then
+    if from == to or not (ns.TaxiFlyable(from) and ns.TaxiFlyable(to)) then
         return nil
     end
     return tripsFrom(from)[to]
