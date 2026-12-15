@@ -10,6 +10,8 @@
 ## OptionalDeps: TomTom
 ## IconTexture: Interface\AddOns\Navegao\Icons\Navegao.png
 ## X-Category: Map
+## X-License: GPL-3.0
+## X-Curse-Project-ID: 1878043
 
 Localization\Locale.lua
 Localization\esES.lua
