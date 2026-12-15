@@ -1,5 +1,8 @@
 name: Release to CurseForge
 
+# Run on a tag: gh workflow run release.yml --repo LechuckThePirate/Navegao --ref vX.Y.Z. A tag with alpha/beta goes out
+# as a GitHub pre-release and a CurseForge Beta file. CF_API_KEY belongs to the release environment (master, v* tags).
+
 on:
   workflow_dispatch: {}
 
