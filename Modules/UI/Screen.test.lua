@@ -134,7 +134,7 @@ describe("Screen", function()
         ns.Panel_Frame().overview:Click()
         local view = ns.Screen_View()
         assert.is_false(ns.Screen_IsFollowing())
-        assert.near(400 / (800 * 1.2), view.scale, 1e-6)
+        assert.near((400 - 80) / (800 * 1.2), view.scale, 1e-6) -- clear of the buttons down each side
         assert.near(At(0.3, 0.3).x, view.x, 1e-6) -- the middle of the player and both stops
         assert.near(At(0.3, 0.3).y, view.y, 1e-6)
         assert.is_true(s.controls.center:IsEnabled())

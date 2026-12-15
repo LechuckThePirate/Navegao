@@ -669,7 +669,9 @@ end
 
 -- Shows the whole route: the player, every leg's way (flights as they fly, walks along their paths) and every stop,
 -- fitted in the map with a margin, north up. It stops following the player (the crosshair brings that back).
-local FIT_MARGIN = 1.2
+-- The margin keeps it clear of the map's buttons: a column of them down each side (FIT_SIDE pixels) and room top
+-- and bottom (FIT_ENDS), then a fifth more round the route.
+local FIT_SIDE, FIT_ENDS, FIT_MARGIN = 40, 24, 1.2
 function ns.Screen_FitRoute()
     if not (screen and screen:IsShown() and view) then return false end
     local route = ns.Route()
@@ -697,7 +699,7 @@ function ns.Screen_FitRoute()
     local across, down = math.max(y2 - y1, 1) * FIT_MARGIN, math.max(x2 - x1, 1) * FIT_MARGIN -- (east-west, north-south)
     follow, gliding, smartAt = false, nil, nil
     view.angle = 0
-    setScale(math.min(w / across, h / down))
+    setScale(math.min(math.max(w - 2 * FIT_SIDE, 40) / across, math.max(h - 2 * FIT_ENDS, 40) / down))
     view.x, view.y = (x1 + x2) / 2, (y1 + y2) / 2
     ns.Screen_Update()
     return true
