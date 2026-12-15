@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta
 
 - New: with Completao!! installed, a click on a quest's pin on Navegao's map (a quest in your log, or one of its
   objectives) opens that quest in Completao, in its chain with its details. The pin's tooltip says when it can.
