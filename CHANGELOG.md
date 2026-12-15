@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: with Questie installed, its quest objectives (the swords to slay, the bags to loot...) show on Navegao's map
+  too ("Show" > "Quest objectives (Questie)") and can be searched, by the target's name or the quest's: each target
+  once, at its spot nearest you. Read from Questie as it runs; nothing of its data is copied.
 - New: a map button under the route shows the whole route at once (you, every leg and every stop, fitted in the
   map); the crosshair goes back to following you.
 - Changed: every button of the window is an icon with a tooltip (show, options, zoom, smart zoom, north up / heading

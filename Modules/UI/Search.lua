@@ -16,7 +16,7 @@ local MAX_RESULTS = 10
 local ROW_H = 20
 
 -- Which kind comes first among results that match equally well.
-local KIND_RANK = { quest = 1, taxi = 2, home = 3, dock = 4, dungeon = 5, place = 6, zone = 7, poi = 8, pin = 9 }
+local KIND_RANK = { quest = 1, objective = 1, taxi = 2, home = 3, dock = 4, dungeon = 5, place = 6, zone = 7, poi = 8, pin = 9 }
 
 local ICON_TRIM = ns.ICON_TRIM
 local ICONS = {
@@ -139,12 +139,31 @@ local function gatherQuests(list)
     end
 end
 
--- What can change: the quests, the home, and from the game's map the dungeon entrances, its points of interest,
+-- Questie's objectives (QuestieBridge.lua), when it is installed: one result for each quest's target (what to
+-- slay, loot or use), at its spot nearest the player; found by the target's name or the quest's.
+local function gatherObjectives(list)
+    local here = ns.PlayerPoint()
+    local best = {}
+    for _, o in ipairs(ns.Questie_Objectives()) do
+        local key = o.questID .. ":" .. o.target
+        local d = ns.Distance(here, o.point) or math.huge
+        if not best[key] or d < best[key].d then best[key] = { o = o, d = d } end
+    end
+    for _, b in pairs(best) do
+        local o = b.o
+        entry(list, "objective", o.target, o.point, o.point.pin, o.quest)
+        local e = list[#list]
+        if e and o.quest then e.key = e.key .. " " .. ns.Search_Fold(o.quest) end
+    end
+end
+
+-- What can change: the quests, Questie's objectives, the home, and from the game's map the dungeon entrances, its points of interest,
 -- the map pin and the corpse (whatever layers this client has, shown or not).
 local LAYER_KINDS = { dungeons = "dungeon", poi = "poi", waypoint = "pin", corpse = "pin" }
 local function gatherDynamic()
     local list = {}
     gatherQuests(list)
+    gatherObjectives(list)
     local home = ns.HearthPoint()
     if home then entry(list, "home", home.title, home, ICONS.home, L["Hearthstone"]) end
     for _, layer in ipairs(ns.LAYERS or {}) do

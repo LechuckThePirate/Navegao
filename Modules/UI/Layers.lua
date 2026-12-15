@@ -73,6 +73,18 @@ ns.LAYERS = {
         end,
     },
     {
+        -- Questie's objective icons, when it is installed (QuestieBridge.lua)
+        key = "questie", label = L["Quest objectives (Questie)"],
+        available = function() return ns.Questie_Available() end,
+        collect = function(c)
+            local out = {}
+            for _, o in ipairs(ns.Questie_Objectives()) do
+                if o.point.c == c then out[#out + 1] = o.point end
+            end
+            return out
+        end,
+    },
+    {
         key = "taxi", label = L["Flight masters"],
         available = function() return C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap ~= nil end,
         collect = function(c)
