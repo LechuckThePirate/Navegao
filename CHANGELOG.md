@@ -8,6 +8,7 @@
   wheel over them scrolls the rest.
 - Changed: the list of stops under the route shows three at a time; the mouse wheel over it scrolls the rest, and a
   stop you move up or down stays in sight.
+- New: a thin scroll bar beside both lists when they have more than they show; a click on it jumps there.
 
 ## 0.1.0-beta
 

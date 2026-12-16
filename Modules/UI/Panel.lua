@@ -48,6 +48,49 @@ local function across(fs, y)
     fs:SetPoint("RIGHT", section, "RIGHT", -8, 0)
 end
 
+-- A thin scroll bar at the section's right edge, beside a list that shows only part of its items: the thumb says
+-- where in the list the shown ones are. A click on the bar jumps there; the wheel over it scrolls. `onScroll(delta)`
+-- scrolls by that many items, `onJump(first)` shows from that item on.
+local BAR_W = 4
+local function scrollBar(onScroll, onJump)
+    local bar = CreateFrame("Frame", nil, section)
+    bar:SetWidth(BAR_W)
+    bar.track = bar:CreateTexture(nil, "BACKGROUND")
+    bar.track:SetAllPoints()
+    bar.track:SetColorTexture(0, 0, 0, 0.35)
+    bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+    bar.thumb:SetWidth(BAR_W)
+    bar.thumb:SetColorTexture(0.37, 0.83, 0.94, 0.8)
+    bar:EnableMouse(true)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(_, delta) onScroll(delta) end)
+    bar:SetScript("OnMouseDown", function(self)
+        local top, h = self:GetTop(), self:GetHeight()
+        local _, cy = GetCursorPosition()
+        local scale = self:GetEffectiveScale()
+        if not (top and h and h > 0 and cy and scale) then return end
+        local at = math.max(0, math.min(1, (top - cy / scale) / h))
+        onJump(math.floor(at * self.total - self.shown / 2 + 0.5) + 1)
+    end)
+    -- `y`: the list's top from the section's top; `first`, `shown`, `total`: the items shown and how many there are.
+    function bar:Place(y, height, first, shown, total)
+        self.shown, self.total = shown, total
+        if total <= shown then
+            self:Hide()
+            return
+        end
+        self:ClearAllPoints()
+        self:SetPoint("TOPRIGHT", section, "TOPRIGHT", -2, y)
+        self:SetHeight(height)
+        self.thumb:ClearAllPoints()
+        self.thumb:SetPoint("TOP", self, "TOP", 0, -height * (first - 1) / total)
+        self.thumb:SetHeight(math.max(6, height * shown / total))
+        self:Show()
+    end
+    bar:Hide()
+    return bar
+end
+
 -- Builds the section inside the window, along its bottom edge.
 function ns.Panel_Attach(parent)
     section = CreateFrame("Frame", nil, parent)
@@ -79,6 +122,14 @@ function ns.Panel_Attach(parent)
     section.stopsInfo:SetPoint("LEFT", section.overview, "RIGHT", 8, 0)
     section.stopsInfo:SetPoint("RIGHT", section, "RIGHT", -8, 0)
     section.stopsInfo:SetJustifyH("RIGHT")
+    section.legsBar = scrollBar(function(delta) scrollLegs(delta) end, function(first)
+        legsFrom = first
+        ns.Panel_Refresh()
+    end)
+    section.stopsBar = scrollBar(function(delta) scrollStops(delta) end, function(first)
+        stopsFrom = first
+        ns.Panel_Refresh()
+    end)
     return section
 end
 
@@ -163,6 +214,7 @@ function ns.Panel_Refresh()
 
     local legs = route and route.legs or {}
     legsFrom = math.max(1, math.min(legsFrom, #legs - LEG_ROWS + 1))
+    section.legsBar:Place(y, LEG_ROWS * LINE_H, legsFrom, LEG_ROWS, #legs)
     for slot = 1, LEG_ROWS do
         local i = legsFrom + slot - 1
         local line, leg = legLine(slot), legs[i]
@@ -187,6 +239,7 @@ function ns.Panel_Refresh()
     if #legs > 0 then y = y - 4 end
 
     stopsFrom = math.max(1, math.min(stopsFrom, #stops - STOP_ROWS + 1))
+    section.stopsBar:Place(y, STOP_ROWS * STOP_H - 2, stopsFrom, STOP_ROWS, #stops)
     for slot = 1, math.max(STOP_ROWS, #stopRows) do
         local i = stopsFrom + slot - 1
         local stop = slot <= STOP_ROWS and stops[i]

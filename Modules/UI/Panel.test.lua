@@ -85,6 +85,33 @@ describe("Panel", function()
         assert.is_not_nil(last)
     end)
 
+    it("a thin scroll bar beside each long list shows where the items shown are, and a click on it jumps", function()
+        for i = 1, 6 do ns.Route_Add(stop(0.1 * i, 0.2, "S" .. i)) end
+        ns.Panel_Show()
+        local panel = ns.Panel_Frame()
+        local bar = panel.stopsBar
+        assert.is_true(bar:IsShown())
+        local h = bar:GetHeight()
+        assert.near(h / 2, bar.thumb:GetHeight(), 1e-9) -- three of six
+        assert.are.same({ "TOP", bar, "TOP", 0, -0 }, bar.thumb._set.SetPoint)
+        -- a click at the bottom of the bar shows the last stops
+        bar.GetTop = function() return 500 end
+        bar.GetEffectiveScale = function() return 1 end
+        WowMock.cursor = { 0, 500 - h }
+        bar._scripts.OnMouseDown(bar, "LeftButton")
+        assert.are.equal("Stops 4-6 of 6 (mouse wheel)", panel.stopsInfo._text)
+        assert.near(-h / 2, bar.thumb._set.SetPoint[5], 1e-9)
+        bar._scripts.OnMouseWheel(bar, 1)
+        assert.are.equal("Stops 3-5 of 6 (mouse wheel)", panel.stopsInfo._text)
+    end)
+
+    it("no scroll bar when every item fits", function()
+        ns.Route_Add(stop(0.5, 0.2, "North"))
+        ns.Panel_Show()
+        assert.is_false(ns.Panel_Frame().stopsBar:IsShown())
+        assert.is_false(ns.Panel_Frame().legsBar:IsShown())
+    end)
+
     it("with three stops or fewer there is nothing to scroll", function()
         ns.Route_Add(stop(0.5, 0.2, "North"))
         ns.Panel_Show()
