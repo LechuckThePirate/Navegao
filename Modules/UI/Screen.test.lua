@@ -250,7 +250,7 @@ describe("Screen", function()
             ns.Route_Add(At(0.5, 0.4, 1))
             local s = open()
             local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
-            assert.are.equal(2, #lines) -- the jump home, then the walk
+            assert.are.same({ 0.79, 0.55, 1, 0.7 }, lines[1]._set.SetColorTexture) -- the jump home, solid; the walk after it faint
         end)
 
         it("zoomed out, the drawn map takes over from the tiles; the canvas is moved and scaled, not each piece", function()
@@ -370,26 +370,40 @@ describe("Screen", function()
         end)
     end)
 
-    it("the leg under way is drawn bright and the others faint; a leg clicked to look at is the bright one", function()
+    it("the leg under way is drawn bright and solid, the others faint and dashed; a leg clicked to look at is the bright one", function()
         ns.Route_Add(At(0.5, 0.1)) -- 800 yards north
         ns.Route_Add(At(0.1, 0.1)) -- then 800 west
         local s = open()
-        local function alphas()
-            local out = {}
+        -- the lines drawn: how many solid (bright) and dashed (faint), and the first one's
+        local function drawn()
+            local solid, dashes, first = 0, 0, nil
             for _, l in ipairs(WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)) do
-                out[#out + 1] = l._set.SetColorTexture[4]
+                local alpha = l._set.SetColorTexture[4]
+                if alpha == 0.95 then
+                    assert.are.equal(4, l._set.SetThickness[1])
+                    solid = solid + 1
+                else
+                    assert.near(0.95 * 0.35, alpha, 1e-9)
+                    assert.are.equal(3, l._set.SetThickness[1])
+                    dashes = dashes + 1
+                end
+                first = first or alpha
             end
-            return out
+            return solid, dashes, first
         end
-        local a = alphas()
-        assert.are.equal(0.95, a[1])
-        assert.near(0.95 * 0.35, a[#a], 1e-9)
+        ns.Panel_Frame().overview:Click() -- the whole route in sight
+        local solid, dashes, first = drawn()
+        assert.are.equal(1, solid) -- the walk north
+        assert.is_true(dashes > 5) -- the walk west, in dashes
+        assert.are.equal(0.95, first)
         WowMock.Find(function(f) return f.legIndex == 2 and f:IsShown() end):Click()
-        a = alphas()
-        assert.near(0.95 * 0.35, a[1], 1e-9)
-        assert.are.equal(0.95, a[#a])
+        solid, dashes, first = drawn()
+        assert.are.equal(1, solid)
+        assert.is_true(dashes > 5)
+        assert.near(0.95 * 0.35, first, 1e-9) -- the walk north is the faint one now
         s.controls.center:Click() -- following again: the leg under way
-        assert.are.equal(0.95, alphas()[1])
+        _, _, first = drawn()
+        assert.are.equal(0.95, first)
     end)
 
     it("in the air, the blue line goes from the player to where the flight lands", function()
@@ -401,7 +415,9 @@ describe("Screen", function()
         WowMock.onTaxi = true
         local s = open()
         local lines = WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)
-        assert.are.equal(3, #lines) -- the flight's rest (on to Charlie, then down to Bravo), then the last walk
+        local solid = 0
+        for _, l in ipairs(lines) do if l._set.SetThickness[1] == 4 then solid = solid + 1 end end
+        assert.are.equal(2, solid) -- the flight's rest (on to Charlie, then down to Bravo); the last walk is dashed
         local start = lines[1]._set.SetStartPoint
         assert.are.same({ 0, 0 }, { start[3], start[4] }) -- the player, in the middle
         assert.are.same({ 0.43, 0.72, 1, 0.95 }, lines[1]._set.SetColorTexture)

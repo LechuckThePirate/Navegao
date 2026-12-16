@@ -24,6 +24,7 @@ local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep wat
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 -- the legs other than the one under way are drawn this much fainter (and thinner)
 local ROUTE_DIM = 0.35
+local ROUTE_DASH, ROUTE_GAP = 7, 6 -- and dashed: pixels of each dash and of the gap after it
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
 -- the buttons' icons
@@ -315,12 +316,10 @@ end
 
 local function drawRoute()
     local n = 0
-    local dim
-    local function segment(a, b, kind)
-        if not (a and b) then return end
-        local x1, y1 = screenOf(a)
-        local x2, y2 = screenOf(b)
-        if not (x1 and x2) then return end
+    local dim, phase = false, 0
+    local w, h = size()
+    local pieces
+    local function piece(x1, y1, x2, y2, kind)
         n = n + 1
         local l = line(n)
         local color = ROUTE_COLORS[kind]
@@ -329,6 +328,17 @@ local function drawRoute()
         l:SetStartPoint("CENTER", screen.map, x1, y1)
         l:SetEndPoint("CENTER", screen.map, x2, y2)
         l:Show()
+    end
+    -- the leg under way solid; the others faint and dashed (only the dashes on the map are drawn)
+    local function segment(a, b, kind)
+        if not (a and b) then return end
+        local x1, y1 = screenOf(a)
+        local x2, y2 = screenOf(b)
+        if not (x1 and x2) then return end
+        if not dim then return piece(x1, y1, x2, y2, kind) end
+        pieces = {}
+        phase = ns.Dashes(pieces, x1, y1, x2, y2, ROUTE_DASH, ROUTE_GAP, phase, -w / 2, -h / 2, w / 2, h / 2)
+        for _, p in ipairs(pieces) do piece(p[1], p[2], p[3], p[4], kind) end
     end
     local route = ns.Route()
     local at = ns.PlayerPoint()
@@ -339,7 +349,7 @@ local function drawRoute()
     local bright = (not follow and focusLeg and legs[focusLeg]) or (flightIndex and legs[flightIndex]) or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
-            dim = leg ~= bright
+            dim, phase = leg ~= bright, 0
             if leg.kind == "fly" then
                 -- the way it really flies; in the air, from the player on
                 local points = ns.FlightLine(leg, i == flightIndex and at or nil)

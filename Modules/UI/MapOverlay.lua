@@ -74,12 +74,8 @@ function ns.Map_Refresh()
     local w, h = overlay:GetParent():GetWidth(), overlay:GetParent():GetHeight() -- the canvas's own size
     local route, stops = ns.Route(), ns.Route_Stops()
     local thickness = math.max(2, w / 350)
-    local n, dim = 0, false
-    local function segment(a, b, kind)
-        if not (map and a and b) then return end
-        local x1, y1 = place(a, map, w, h)
-        local x2, y2 = place(b, map, w, h)
-        if not (x1 and x2) then return end
+    local n, dim, phase = 0, false, 0
+    local function piece(x1, y1, x2, y2, kind)
         n = n + 1
         local l = line(n)
         local color = COLORS[kind]
@@ -89,6 +85,17 @@ function ns.Map_Refresh()
         l:SetEndPoint("TOPLEFT", overlay, x2, -y2)
         l:Show()
     end
+    -- the leg under way solid; the others faint and dashed (dashes a few times as long as the line is thick)
+    local function segment(a, b, kind)
+        if not (map and a and b) then return end
+        local x1, y1 = place(a, map, w, h)
+        local x2, y2 = place(b, map, w, h)
+        if not (x1 and x2) then return end
+        if not dim then return piece(x1, y1, x2, y2, kind) end
+        local pieces = {}
+        phase = ns.Dashes(pieces, x1, y1, x2, y2, thickness * 3, thickness * 2.5, phase, 0, 0, w, h)
+        for _, p in ipairs(pieces) do piece(p[1], p[2], p[3], p[4], kind) end
+    end
     local at = ns.PlayerPoint()
     -- in the air: straight from the player to where the flight lands (the walk to its master, if still there, is over)
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
@@ -96,7 +103,7 @@ function ns.Map_Refresh()
     local bright = flightIndex and route.legs[flightIndex] or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
-            dim = leg ~= bright
+            dim, phase = leg ~= bright, 0
             if leg.kind == "fly" then
                 -- the way it really flies; in the air, from the player on
                 local points = ns.FlightLine(leg, i == flightIndex and at or nil)

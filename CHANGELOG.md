@@ -7,8 +7,9 @@
   first leg, and the rest is planned from where it lands; nothing is planned from up there.
 - Fixed: with smart zoom on, a long leg running north or south (a flight, in the air) left your arrow out of the map:
   the frame was measured along the map's width, and the window is wider than tall. It now fits the shorter side.
-- Changed: on Navegao's map and on the world map, only the leg under way is drawn bright; the rest of the route is
-  faint, so it is clear which way to go now. After a click on a leg to look at it, that leg is the bright one.
+- Changed: on Navegao's map and on the world map, only the leg under way is drawn bright and solid; the rest of the
+  route is faint and dashed, so it is clear which way to go now. After a click on a leg to look at it, that leg
+  is the bright one.
 - New: a click on a leg under the map ("On foot  Go to...", "Flight  Fly to...") zooms the map to just that leg; the
   crosshair goes back to following you.
 - Changed: every leg of the route is listed under the map (no more "... and 19 more"): six at a time, the mouse
