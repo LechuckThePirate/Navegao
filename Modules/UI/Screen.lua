@@ -24,6 +24,7 @@ local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep wat
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 -- the legs other than the one under way are drawn this much fainter (and thinner)
 local ROUTE_DIM = 0.35
+local SPINNER_DELAY, SPINNER_SPEED = 0.25, 5 -- seconds a replan goes on before it shows; radians a second
 local ROUTE_DASH, ROUTE_GAP = 7, 6 -- and dashed: pixels of each dash and of the gap after it
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
@@ -934,6 +935,26 @@ local function create()
     controls.center:SetPoint("TOP", controls.auto, "BOTTOM", 0, -3)
     screen.controls = controls
 
+    -- a replan under way in the background (Work.lua): a turning arrow and a word, bottom left, so a route that has
+    -- not changed yet is known to be on its way; shown only past SPINNER_DELAY, so a quick one doesn't flicker
+    local busy = CreateFrame("Frame", nil, controls)
+    busy:SetSize(150, 22)
+    busy:SetPoint("BOTTOMLEFT", 6, 6)
+    busy.bg = busy:CreateTexture(nil, "BACKGROUND")
+    busy.bg:SetAllPoints()
+    busy.bg:SetColorTexture(0, 0, 0, 0.55)
+    busy.spin = busy:CreateTexture(nil, "OVERLAY")
+    busy.spin:SetSize(18, 18)
+    busy.spin:SetPoint("LEFT", 3, 0)
+    busy.spin:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    busy.text = busy:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    busy.text:SetPoint("LEFT", busy.spin, "RIGHT", 4, 0)
+    busy.text:SetText(L["Planning the route..."])
+    busy:SetWidth(busy.text:GetStringWidth() + 32)
+    busy.angle = 0
+    busy:Hide()
+    screen.busy = busy
+
     local grip = CreateFrame("Button", nil, screen)
     grip:SetSize(14, 14)
     grip:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -952,6 +973,13 @@ local function create()
     local since = 0
     screen:SetScript("OnUpdate", function(_, dt)
         if gliding then glide(dt) end
+        local age = ns.Work_Age()
+        local spinner = screen.busy
+        spinner:SetShown(age ~= nil and age >= SPINNER_DELAY)
+        if spinner:IsShown() then
+            spinner.angle = (spinner.angle - dt * SPINNER_SPEED) % (2 * math.pi)
+            spinner.spin:SetRotation(spinner.angle)
+        end
         if dragging then
             local cx, cy = GetCursorPosition()
             local s = screen.map:GetEffectiveScale()

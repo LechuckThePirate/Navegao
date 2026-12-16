@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: while the route is planned again in the background, a turning arrow and "Planning the route..." show at the
+  bottom left of the map (only when it takes more than a quarter of a second).
 - Fixed: off a zeppelin or a boat before its end (jumped off), the route stayed on "Take the zeppelin..." for
   minutes. Ten seconds without moving like a ride and Navegao takes you off it and plans from where you are; the X
   on the ride's leg ("Not on it any more") does it at once.

@@ -423,6 +423,26 @@ describe("Screen", function()
         assert.are.same({ 0.43, 0.72, 1, 0.95 }, lines[1]._set.SetColorTexture)
     end)
 
+    it("shows a turning arrow while a replan goes on in the background, past a quarter of a second", function()
+        local s = open()
+        local left = 10
+        ns.Work_Start(function() -- a long one: ten frames
+            while left > 0 do
+                left = left - 1
+                coroutine.yield()
+            end
+        end)
+        Elapse(0.1)
+        assert.is_false(s.busy:IsShown()) -- not yet: it may be quick
+        Elapse(0.2)
+        assert.is_true(ns.Work_Busy())
+        assert.is_true(s.busy:IsShown())
+        assert.are.equal("Planning the route...", s.busy.text:GetText())
+        for _ = 1, 10 do Elapse(0.05) end
+        assert.is_false(ns.Work_Busy())
+        assert.is_false(s.busy:IsShown())
+    end)
+
     describe("smart zoom", function()
         local function settle()
             for _ = 1, 100 do Elapse(0.05) end

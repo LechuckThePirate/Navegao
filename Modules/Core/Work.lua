@@ -11,7 +11,7 @@ local function now()
     return GetTime() * 1000
 end
 
-local job, sliceStart
+local job, sliceStart, startedAt
 
 function ns.Work_Yield()
     if job and coroutine.running() == job and now() - sliceStart > BUDGET_MS then coroutine.yield() end
@@ -19,6 +19,11 @@ end
 
 function ns.Work_Busy()
     return job ~= nil
+end
+
+-- How long the run under way has been going (GetTime seconds), nil with none.
+function ns.Work_Age()
+    return job and startedAt and GetTime() - startedAt or nil
 end
 
 -- Drops the run under way, if any.
@@ -42,5 +47,6 @@ end
 -- Starts f in slices (its first one now).
 function ns.Work_Start(f)
     job = coroutine.create(f)
+    startedAt = GetTime()
     ns.Work_Step()
 end
