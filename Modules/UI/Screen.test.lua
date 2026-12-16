@@ -459,6 +459,20 @@ describe("Screen", function()
             assert.near(-1000 + 6000 * 0.35, ns.Screen_View().x, 0.1) -- the player 15% of the map inside its edge
         end)
 
+        it("on a map wider than tall, a long leg down the short side keeps the player in sight", function()
+            ns.MINIMAP_TILES = {}
+            NavegaoCharDB.stops = { { c = 0, x = -1000 - 20000, y = -1000, title = "Far south" } }
+            ns.Route_Replan()
+            SlashCmdList.NAVEGAO("screen")
+            local s = ns.Screen_Frame()
+            s.map:SetSize(460, 300)
+            settle()
+            local view = ns.Screen_View()
+            local halfDown = 300 / 2 / view.scale -- yards from the middle to the top edge
+            local playerX = -1000
+            assert.is_true(math.abs(playerX - view.x) < halfDown * 0.8)
+        end)
+
         it("glides to the new frame, never jumps", function()
             ns.Route_Add(At(0.5, 0.3))
             openSmart()

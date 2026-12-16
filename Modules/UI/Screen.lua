@@ -569,7 +569,9 @@ local function smartTarget()
 end
 
 -- Moves the view toward the frame of the leg; false when there is no leg to frame (or it is held).
-local function smartFrame(here, w)
+-- The spans are measured along the map's shorter side (a window wider than tall, or turning heading up): framed
+-- along the longer one, a leg running down the short side put the player out of the map.
+local function smartFrame(here, w, h)
     local target, key = smartTarget()
     if not target or target.c ~= here.c then return false end
     if smartHeld then
@@ -588,7 +590,7 @@ local function smartFrame(here, w)
     local now = GetTime()
     local k = smartAt and (1 - math.exp(-(now - smartAt) * SMART_SPEED)) or 1
     smartAt = now
-    local scale = w / span
+    local scale = math.min(w, h) / span
     view.x, view.y = view.x + (cx - view.x) * k, view.y + (cy - view.y) * k
     view.scale = math.exp(math.log(view.scale) + (math.log(scale) - math.log(view.scale)) * k)
     return true
@@ -618,7 +620,7 @@ function ns.Screen_Update()
     local facing = ns.PlayerFacing() or 0
     local w, h = size()
     if follow and here then
-        if not (smartOn() and smartFrame(here, w)) then
+        if not (smartOn() and smartFrame(here, w, h)) then
             smartAt = nil
             local ax, ay = ns.ToAtlas(here)
             if ax then view.x, view.y = ax, ay end

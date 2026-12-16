@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: with smart zoom on, a long leg running north or south (a flight, in the air) left your arrow out of the map:
+  the frame was measured along the map's width, and the window is wider than tall. It now fits the shorter side.
 - Changed: on Navegao's map and on the world map, only the leg under way is drawn bright; the rest of the route is
   faint, so it is clear which way to go now. After a click on a leg to look at it, that leg is the bright one.
 - New: a click on a leg under the map ("On foot  Go to...", "Flight  Fly to...") zooms the map to just that leg; the
