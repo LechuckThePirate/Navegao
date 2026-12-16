@@ -143,6 +143,19 @@ end
 
 local replan
 
+-- The flight the player took at the master (Taxi.lua knows it from TakeTaxiNode), as a leg: in the air it is the
+-- first leg whatever the legs said before (a plan made on the ground may have counted on another flight, or none).
+local function takenFlight()
+    local t = ns.Taxi_Taken and ns.Taxi_Taken()
+    if not t then return nil end
+    local trip = ns.TaxiTrip(t.from, t.to)
+    local n = ns.TaxiNode(t.to)
+    if not (trip and n) then return nil end
+    local seconds = math.max(0, trip.seconds - (GetTime() - t.started))
+    return { kind = "fly", from = t.from, toNode = t.to, hops = trip.hops, seconds = seconds,
+        to = ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id)) }
+end
+
 -- Works the legs out again now (something changed: a stop, a flight, the hearthstone), dropping a replan under way.
 function ns.Route_Replan()
     ns.Work_Cancel()
@@ -170,10 +183,17 @@ function replan()
     if not at then return end
     if route then watchBoarding(at) end -- (after a loading screen this comes before any tick)
     local legs, total, hearthUsed = {}, 0, false
-    -- in the air (or aboard), the rest is planned from where the flight lands (the ride docks), it kept as the first leg
+    -- in the air (or aboard), the rest is planned from where the flight lands (the ride docks), it kept as the first
+    -- leg: never from where the player is up there, which would send them to whatever master is below
     local _, flight = ns.Route_FlightLeg()
     local _, ride = ns.Route_RideLeg()
-    if flight and ns.Route_InFlight() then
+    local inAir = ns.Route_InFlight()
+    flight = inAir and (takenFlight() or flight) or nil
+    if inAir and not flight then
+        notify() -- in the air with no flight known: the route stays as it was till landing
+        return
+    end
+    if flight then
         flight.last = false
         legs[1], total, at = flight, flight.seconds, flight.to
     elseif ride and ns.Route_Aboard() then
@@ -333,7 +353,11 @@ function ns.Route_Tick()
     if not route then return end
     watchBoarding(ns.PlayerPoint())
     if ns.Route_InFlight() then
-        flying = true
+        -- just took off: the flight taken becomes the first leg (the walk to its master is behind)
+        if not flying then
+            flying = true
+            ns.Route_Replan()
+        end
         return
     end
     if flying then -- just landed

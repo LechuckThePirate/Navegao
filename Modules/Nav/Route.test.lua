@@ -137,6 +137,32 @@ describe("Route", function()
         assert.are.equal("walk", legs[1].kind)
     end)
 
+    it("in the air, the flight taken is the first leg and nothing is planned from up there", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        TakeTaxiNode(3) -- not the flight the plan said: the one taken counts
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        StandAt(0.5, 0.5) -- up in the air, over another master's land
+        ns.Route_Add(stop(0.3, 0.3, "Later")) -- a change while flying plans again
+        Elapse(30)
+        local legs = ns.Route().legs
+        assert.are.equal("fly", legs[1].kind)
+        assert.are.equal(3, legs[1].toNode)
+        assert.are.equal(1, legs[1].from)
+        assert.is_true(ns.Route_InFlight())
+    end)
+
+    it("in the air with no flight known, the route stays as it was", function()
+        ns.Route_Add(stop(0.3, 0.3, "Near"))
+        local before = ns.Route()
+        WowMock.onTaxi = true
+        StandAt(0.9, 0.9)
+        ns.Route_Replan()
+        assert.are.equal(before, ns.Route())
+    end)
+
     it("says when the next stop can't be reached", function()
         ns.Route_Add(stop(0.3, 0.3, "Near"))
         ns.Route_Add(At(0.5, 0.5, 1))

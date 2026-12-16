@@ -239,6 +239,14 @@ function ns.Taxi_Took(slot)
     if current and to then pending = { from = current, to = to, started = GetTime() } end
 end
 
+-- The flight under way, as it was taken at the master (TakeTaxiNode): { from, to, started }; nil on the ground, or in
+-- the air without it known (taken before a /reload, or through another addon).
+function ns.Taxi_Taken()
+    if not pending then return nil end
+    if pending.flying or UnitOnTaxi("player") then return pending end
+    return nil
+end
+
 -- Called often (Route.lua's ticker): when the flight that was taken ends, how long it took is kept.
 function ns.Taxi_Tick()
     if not pending then return end

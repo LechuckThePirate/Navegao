@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: in the air the route was sometimes planned again from where you were flying, and asked you to walk to the
+  flight master below ("Go to the flight master: Camp Taurajo"). In the air the flight you took is now always the
+  first leg, and the rest is planned from where it lands; nothing is planned from up there.
 - Fixed: with smart zoom on, a long leg running north or south (a flight, in the air) left your arrow out of the map:
   the frame was measured along the map's width, and the window is wider than tall. It now fits the shorter side.
 - Changed: on Navegao's map and on the world map, only the leg under way is drawn bright; the rest of the route is
