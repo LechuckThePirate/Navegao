@@ -66,7 +66,8 @@ function ns.Arrow_Update()
     else
         frame.arrow:Hide()
     end
-    frame.dist:SetText(target and ns.FormatDistance(ns.Distance(here, target)) or "")
+    local yards = target and ns.Route_DistanceToTarget()
+    frame.dist:SetText(yards and ns.FormatDistance(yards) or "")
     local leg = ns.Route_CurrentLeg()
     frame.text:SetText(ns.Route_InFlight() and L["Flying..."] or ns.Route_Instruction(leg))
 end

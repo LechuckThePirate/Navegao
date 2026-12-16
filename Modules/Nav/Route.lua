@@ -355,6 +355,11 @@ local function nextOnPath(leg)
 end
 
 function ns.Route_Target()
+    -- in the air: where the flight lands (not the master it left from)
+    if ns.Route_InFlight() then
+        local _, flight = ns.Route_FlightLeg()
+        if flight then return flight.to end
+    end
     local leg = ns.Route_CurrentLeg()
     if not leg then return nil end
     if leg.kind == "walk" then return nextOnPath(leg) or leg.to end
@@ -369,6 +374,21 @@ function ns.Route_Target()
         return d and leg.from or leg.to
     end
     return nil
+end
+
+-- Yards to where the arrow points; in the air, along the way the flight flies (through its stops), not straight.
+function ns.Route_DistanceToTarget()
+    local here = ns.PlayerPoint()
+    if ns.Route_InFlight() then
+        local _, flight = ns.Route_FlightLeg()
+        if flight and here then
+            local line, yards = ns.FlightLine(flight, here), 0
+            for k = 2, #line do yards = yards + (ns.Distance(line[k - 1], line[k]) or 0) end
+            if #line >= 2 then return yards end
+        end
+    end
+    local target = ns.Route_Target()
+    return target and ns.Distance(here, target) or nil
 end
 
 -- Seconds left to the end of the route, the walk under way counted from where the player is.
