@@ -22,6 +22,8 @@ local DEFAULT_SPAN = 1200
 local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep water
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
+-- the legs other than the one under way are drawn this much fainter (and thinner)
+local ROUTE_DIM = 0.35
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
 -- the buttons' icons
@@ -105,6 +107,9 @@ end
 local screen       -- the window
 local view         -- the view shown
 local follow = true
+-- The leg last fitted in the map by a click on it (while the map doesn't follow the player): it is the one drawn
+-- bright then, instead of the leg under way.
+local focusLeg
 local lines, marks, pins = {}, {}, {}
 local dragging
 local gliding      -- the view on its way to show a stop: { fromX, fromY, toX, toY, t }
@@ -310,6 +315,7 @@ end
 
 local function drawRoute()
     local n = 0
+    local dim
     local function segment(a, b, kind)
         if not (a and b) then return end
         local x1, y1 = screenOf(a)
@@ -318,7 +324,8 @@ local function drawRoute()
         n = n + 1
         local l = line(n)
         local color = ROUTE_COLORS[kind]
-        l:SetColorTexture(color[1], color[2], color[3], color[4])
+        l:SetColorTexture(color[1], color[2], color[3], color[4] * (dim and ROUTE_DIM or 1))
+        l:SetThickness(dim and 3 or 4)
         l:SetStartPoint("CENTER", screen.map, x1, y1)
         l:SetEndPoint("CENTER", screen.map, x2, y2)
         l:Show()
@@ -327,8 +334,12 @@ local function drawRoute()
     local at = ns.PlayerPoint()
     -- in the air: straight from the player to where the flight lands (the walk to its master, if still there, is over)
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
+    -- the leg under way is drawn bright and the rest faint, so it is clear which way to go now
+    local legs = route and route.legs or {}
+    local bright = (not follow and focusLeg and legs[focusLeg]) or (flightIndex and legs[flightIndex]) or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
+            dim = leg ~= bright
             if leg.kind == "fly" then
                 -- the way it really flies; in the air, from the player on
                 local points = ns.FlightLine(leg, i == flightIndex and at or nil)
@@ -742,6 +753,7 @@ function ns.Screen_FitRoute(legIndex)
     local least = legIndex and LEG_MIN_SPAN or 1
     local across, down = math.max(y2 - y1, least) * FIT_MARGIN, math.max(x2 - x1, least) * FIT_MARGIN -- (east-west, north-south)
     follow, gliding, smartAt = false, nil, nil
+    focusLeg = legIndex
     view.angle = 0
     setScale(math.min(math.max(w - 2 * FIT_SIDE, 40) / across, math.max(h - 2 * FIT_ENDS, 40) / down))
     view.x, view.y = (x1 + x2) / 2, (y1 + y2) / 2

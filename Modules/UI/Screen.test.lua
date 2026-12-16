@@ -370,6 +370,28 @@ describe("Screen", function()
         end)
     end)
 
+    it("the leg under way is drawn bright and the others faint; a leg clicked to look at is the bright one", function()
+        ns.Route_Add(At(0.5, 0.1)) -- 800 yards north
+        ns.Route_Add(At(0.1, 0.1)) -- then 800 west
+        local s = open()
+        local function alphas()
+            local out = {}
+            for _, l in ipairs(WowMock.FindAll(function(f) return f._kind == "Line" and f._parent == s.overlay and f:IsShown() end)) do
+                out[#out + 1] = l._set.SetColorTexture[4]
+            end
+            return out
+        end
+        local a = alphas()
+        assert.are.equal(0.95, a[1])
+        assert.near(0.95 * 0.35, a[#a], 1e-9)
+        WowMock.Find(function(f) return f.legIndex == 2 and f:IsShown() end):Click()
+        a = alphas()
+        assert.near(0.95 * 0.35, a[1], 1e-9)
+        assert.are.equal(0.95, a[#a])
+        s.controls.center:Click() -- following again: the leg under way
+        assert.are.equal(0.95, alphas()[1])
+    end)
+
     it("in the air, the blue line goes from the player to where the flight lands", function()
         OpenFlightMap({ [2] = true, [3] = true }, 1)
         StandAt(0.1, 0.12)

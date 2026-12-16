@@ -35,6 +35,15 @@ describe("MapOverlay", function()
         assert.are.equal(2, #marks)
     end)
 
+    it("draws the leg under way bright and the next ones faint", function()
+        ns.Route_Add(At(0.5, 0.2))
+        ns.Route_Add(At(0.2, 0.2))
+        WorldMapFrame:Show()
+        local lines = shownLines()
+        assert.are.equal(0.9, lines[1]._set.SetColorTexture[4])
+        assert.near(0.9 * 0.35, lines[2]._set.SetColorTexture[4], 1e-9)
+    end)
+
     it("leaves out what is on another continent", function()
         ns.Route_Add(At(0.5, 0.2))
         ns.Route_Add(At(0.5, 0.5, 1)) -- no way there: no legs to it either

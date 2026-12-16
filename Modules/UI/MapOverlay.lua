@@ -5,6 +5,8 @@ local L = ns.L
 -- violet for the hearthstone) and a numbered mark on each stop, drawn on the map's canvas so they pan and zoom with
 -- it; whatever falls on another continent than the one shown is left out. Alt-click on the map adds a stop there.
 
+-- the legs other than the one under way are drawn this much fainter (and thinner)
+local ROUTE_DIM = 0.35
 local COLORS = { walk = { 1, 0.82, 0, 0.9 }, fly = { 0.43, 0.72, 1, 0.9 }, hearth = { 0.79, 0.55, 1, 0.6 },
     boat = { 0.2, 0.9, 0.8, 0.9 }, zeppelin = { 1, 0.55, 0.2, 0.9 } }
 
@@ -72,7 +74,7 @@ function ns.Map_Refresh()
     local w, h = overlay:GetParent():GetWidth(), overlay:GetParent():GetHeight() -- the canvas's own size
     local route, stops = ns.Route(), ns.Route_Stops()
     local thickness = math.max(2, w / 350)
-    local n = 0
+    local n, dim = 0, false
     local function segment(a, b, kind)
         if not (map and a and b) then return end
         local x1, y1 = place(a, map, w, h)
@@ -80,9 +82,9 @@ function ns.Map_Refresh()
         if not (x1 and x2) then return end
         n = n + 1
         local l = line(n)
-        l:SetThickness(thickness)
         local color = COLORS[kind]
-        l:SetColorTexture(color[1], color[2], color[3], color[4])
+        l:SetColorTexture(color[1], color[2], color[3], color[4] * (dim and ROUTE_DIM or 1))
+        l:SetThickness(dim and thickness * 0.7 or thickness)
         l:SetStartPoint("TOPLEFT", overlay, x1, -y1)
         l:SetEndPoint("TOPLEFT", overlay, x2, -y2)
         l:Show()
@@ -90,8 +92,11 @@ function ns.Map_Refresh()
     local at = ns.PlayerPoint()
     -- in the air: straight from the player to where the flight lands (the walk to its master, if still there, is over)
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
+    -- the leg under way bright (in the air, the flight), the rest faint
+    local bright = flightIndex and route.legs[flightIndex] or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
+            dim = leg ~= bright
             if leg.kind == "fly" then
                 -- the way it really flies; in the air, from the player on
                 local points = ns.FlightLine(leg, i == flightIndex and at or nil)
