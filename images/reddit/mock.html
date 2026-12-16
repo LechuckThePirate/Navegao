@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock: Navegao post on r/wowaddons</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1416; color: #d7dadc; font: 14px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .note { background: #3a2f0b; color: #f5d68a; text-align: center; padding: 6px; font-size: 12px; }
+  .wrap { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8ba2ad; }
+  .sub-icon { width: 32px; height: 32px; border-radius: 50%; background: #1a6b8a; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+  .sub { color: #f2f4f5; font-weight: 600; }
+  h1 { font-size: 24px; line-height: 1.3; color: #f2f4f5; margin: 10px 0 8px; font-weight: 600; }
+  .flair { display: inline-block; background: #0a7bd6; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+  .gallery { position: relative; border-radius: 16px; overflow: hidden; background: #000; }
+  .gallery img { display: none; width: 100%; max-height: 560px; object-fit: contain; background: #000; }
+  .gallery img.on { display: block; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; cursor: pointer; }
+  .prev { left: 10px; } .next { right: 10px; }
+  .count { position: absolute; top: 10px; right: 12px; background: rgba(0,0,0,.6); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .body { margin-top: 16px; font-size: 14px; }
+  .body p { margin: 0 0 12px; }
+  .body ul { margin: 0 0 12px; padding-left: 24px; }
+  .body li { margin-bottom: 4px; }
+  .body a { color: #6fb4f5; }
+  .body code { background: #1c2b30; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .pill { background: #1a282d; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: #d7dadc; }
+</style>
+</head>
+<body>
+<div class="note">Mock-up for review only: how the post would look. Not posted.</div>
+<div class="wrap">
+  <div class="meta"><div class="sub-icon">wa</div><span class="sub">r/wowaddons</span> · just now · <span>u/LechuckThePirate</span></div>
+  <h1>[Classic / Forever] I made Navegao!!, a sat-nav for Azeroth: the fastest route from A to B, with flight paths, boats, zeppelins and your hearthstone</h1>
+  <span class="flair">Addon Release / Update</span>
+
+  <div class="gallery">
+    <img class="on" src="navegao_header.jpg" alt="Navegao header">
+    <img src="route_panel.png" alt="Navegao route window">
+    <img src="../screencaps/openmap.png" alt="The route on OpenMap's seamless map">
+    <img src="../screencaps/world_map.png" alt="The route on the world map">
+    <span class="count">1/4</span>
+    <button class="nav prev">‹</button><button class="nav next">›</button>
+  </div>
+
+  <div class="body">
+    <p>Hey everyone! I got tired of opening the flight map, squinting at the world map and doing the maths in my head every time a quest sent me to the other side of the continent, so I made <strong>Navegao!!</strong>: a sat-nav for WoW Classic.</p>
+    <p>You tell it where you want to go (or several places, in the order you like) and it works out the fastest way <strong>for your character</strong>: walking, the flight paths you actually know, boats and zeppelins, and your hearthstone if it's off cooldown and home is on the way. Then an arrow takes you there leg by leg.</p>
+    <p><strong>What it does</strong></p>
+    <ul>
+      <li><strong>Routes with flights.</strong> It knows every flight master and every leg, and learns which ones you have each time you open a flight map. It times your flights, so the estimates get better as you play.</li>
+      <li><strong>Boats and zeppelins</strong>, including the wait at the dock, to change continent or hop along a coast. Jumped off halfway? It notices and plans again from where you landed.</li>
+      <li><strong>Hearthstone</strong> when it's off cooldown and it saves time.</li>
+      <li><strong>Walks that make sense:</strong> near the start and the end it goes round mountains, cliffs and the sea, and can follow the roads (built from the game's own terrain, so it works everywhere from day one).</li>
+      <li><strong>Several stops.</strong> Alt-click the map, use the search box, or <code>/navegao add &lt;x&gt; &lt;y&gt;</code>. Reorder them as you like.</li>
+      <li><strong>Every leg listed</strong> under the map; click one and the map zooms to just that leg. The leg you're on is drawn bright, the rest dashed, so it's always clear which way to go now.</li>
+      <li><strong>No freezes:</strong> the route is planned again in the background when you land, reach a stop or take a flight, even long routes with lots of stops.</li>
+      <li><strong>An arrow that follows the route</strong> (to the flight master, then from the landing on), not a straight line to the end. In the air it counts the yards to where the flight lands. If you use <strong>TomTom</strong>, it feeds TomTom's arrow instead.</li>
+      <li><strong>Search box:</strong> type a few letters to jump to a quest in your log, a flight master, a dock, a dungeon entrance, a town or a zone. Enter to go, Shift to add as a stop.</li>
+      <li><strong>Its own map</strong> of the whole world, north up or turning with you, with quests, flight masters, dungeon entrances, your group and your corpse. With QuestieDB/Questie installed it also shows your quest objectives.</li>
+      <li><strong>The route on the world map</strong> too: walking in gold, flights in blue, hearthstone in violet.</li>
+      <li><strong>Works with OpenMap:</strong> on its seamless world map the whole route is drawn across every zone at any zoom, Alt-click adds a stop wherever you click, and Navegao has a button in OpenMap's menu to show or hide the route (right-click opens Navegao's window).</li>
+      <li><strong>Meters or yards</strong>, your choice (by default it goes by your realm's region).</li>
+    </ul>
+    <p><strong>Good to know</strong></p>
+    <ul>
+      <li>Version 0.2.0, for now only for the <strong>WoW: Forever</strong> client. Other Classic flavours may come later.</li>
+      <li>English and Spanish (my own client is in Spanish, so excuse any screenshot in Spanish).</li>
+      <li>Works on its own, with TomTom, with OpenMap, and plays nicely with the rest of the <a href="https://www.curseforge.com/members/bakalaostudios/projects">BakalaoStudios addons</a>, like the quest addon <a href="https://www.curseforge.com/wow/addons/completao-forever">Completao!!</a>: its quests can send you there with Navegao (a whole quest route in one go), and a click on a quest pin on Navegao's map opens that quest in Completao.</li>
+      <li>For other addon authors there's a small API: <code>NavegaoAPI.NavigateTo(mapID, x, y, "Title")</code>, and <code>NavegaoAPI.NavigateThrough(stops)</code> for many stops at once.</li>
+      <li>Still to come: the Deeprun Tram, more roads, and timing the boats like the flights.</li>
+      <li>Free and open source (GPLv3).</li>
+    </ul>
+    <p><strong>Download</strong></p>
+    <ul>
+      <li>CurseForge: <a href="https://www.curseforge.com/wow/addons/navegao-forever">https://www.curseforge.com/wow/addons/navegao-forever</a></li>
+      <li>GitHub: <a href="https://github.com/LechuckThePirate/Navegao">https://github.com/LechuckThePirate/Navegao</a></li>
+    </ul>
+    <p><code>/navegao</code> (or <code>/ngo</code>) opens the window.</p>
+    <p>Feedback is very welcome, especially weird routes ("why did it make me walk through that?"): a screenshot of the window with where you were and where you wanted to go helps a lot. Thanks for reading!</p>
+  </div>
+
+  <div class="actions"><span class="pill">▲ 1 ▼</span><span class="pill">💬 0</span><span class="pill">Share</span></div>
+</div>
+<script>
+  const imgs = [...document.querySelectorAll('.gallery img')], count = document.querySelector('.count');
+  let i = 0;
+  const show = d => { imgs[i].classList.remove('on'); i = (i + d + imgs.length) % imgs.length; imgs[i].classList.add('on'); count.textContent = (i + 1) + '/' + imgs.length; };
+  document.querySelector('.prev').onclick = () => show(-1);
+  document.querySelector('.next').onclick = () => show(1);
+</script>
+</body>
+</html>
