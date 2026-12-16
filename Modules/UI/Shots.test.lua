@@ -74,6 +74,20 @@ describe("Shots (/navegao shots)", function()
         assert.near(20000, spans.world_far, 1)
     end)
 
+    it("with smart zoom held (zoomed by hand), puts the zoom back after the whole route", function()
+        ns.Route_Add(At(0.8, 0.8))
+        ns.Screen_Show()
+        ns.Screen_Zoom(2)
+        local scale, scales = ns.Screen_View().scale, {}
+        _G.Screenshot = function()
+            local last = ns.db.shots[#ns.db.shots]
+            scales[last:match("^([^|]+)")] = ns.Screen_View().scale
+        end
+        ns.Shots_Run()
+        assert.are.equal(scale, scales.search)
+        assert.are.equal(scale, scales.options)
+    end)
+
     it("without a route, skips the views that need one", function()
         ns.Shots_Run()
         assert.are.equal("main_window,world_far,search,show_menu,options", names())

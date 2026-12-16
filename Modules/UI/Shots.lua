@@ -15,8 +15,10 @@ local PAD = 10     -- room around the part of the screen a view covers, in the i
 -- The world far out: about a continent across. Farther, its tiles are a couple of pixels and the client does not
 -- load them in time (both continents came out as bare pins); they also take longer to load than a near view.
 local FAR_SPAN, FAR_WAIT = 20000, 6
--- OpenMap's view glides there and loads every zone it crosses: a while. ROUTE_MARGIN: room round the route.
+-- The world map: OpenMap glides there and loads every zone it crosses, a while. ROUTE_MARGIN: room round the route.
 local OPENMAP_WAIT, ROUTE_MARGIN = 6, 1.3
+-- Round the world map: little above and below, where the names over heads and the quest tracker show through.
+local MAP_PAD = { 20, 2, 20, 2 }
 
 local running = false
 local skipped = {}
@@ -107,11 +109,19 @@ local function scenes(ctx)
     local function add(scene) list[#list + 1] = scene end
 
     add({ name = "main_window", frames = window, setup = ensureScreen })
+    -- (the zoom is put back by hand: with smart zoom held, a zoom by hand on the leg, centering keeps the fitted one)
     add({ name = "whole_route", frames = window, setup = function()
         ensureScreen()
         if not hasRoute() then return false end
+        ctx.fitSpan, ctx.fitScale = ns.Option("screenSpan", nil), ns.Screen_View().scale
         return ns.Screen_FitRoute()
-    end, cleanup = function() ns.Screen_Center() end })
+    end, cleanup = function()
+        if ctx.fitScale then
+            ns.Screen_View().scale = ctx.fitScale
+            ns.SetOption("screenSpan", ctx.fitSpan)
+        end
+        ns.Screen_Center()
+    end })
     add({ name = "world_far", frames = window, wait = FAR_WAIT, setup = function()
         ensureScreen()
         ctx.span = ns.Option("screenSpan", nil)
@@ -146,12 +156,13 @@ local function scenes(ctx)
         ensureScreen()
         ns.Options_Menu(ns.Screen_Frame().title.options)
     end, cleanup = hideMenus })
-    add({ name = "arrow", pad = { 30, 30, 30, 30 }, setup = function()
+    -- (wide: the arrow's text under it is wider than the arrow)
+    add({ name = "arrow", pad = { 90, 20, 90, 20 }, setup = function()
         if not hasRoute() then return false end
     end, frames = function()
         return { ns.Arrow_UsesTomTom() and _G.TomTomCrazyArrow or ns.Arrow_Frame() }
     end })
-    add({ name = "world_map", frames = function() return { WorldMapFrame } end, pad = { 20, 20, 20, 20 }, setup = function()
+    add({ name = "world_map", frames = function() return { WorldMapFrame } end, pad = MAP_PAD, wait = OPENMAP_WAIT, setup = function()
         if not (hasRoute() and WorldMapFrame and ShowUIPanel) then return false end
         ns.Screen_Frame():Hide() -- keep the picture to the map
         ShowUIPanel(WorldMapFrame)
@@ -162,7 +173,7 @@ local function scenes(ctx)
         ns.Screen_Show()
     end })
     -- With OpenMap: its seamless map, glided out to the whole route (every zone it crosses, the route drawn whole).
-    add({ name = "openmap", frames = function() return { WorldMapFrame } end, pad = { 20, 20, 20, 20 }, wait = OPENMAP_WAIT,
+    add({ name = "openmap", frames = function() return { WorldMapFrame } end, pad = MAP_PAD, wait = OPENMAP_WAIT,
         setup = function()
             local om = ns.OpenMap(2)
             if not (om and om.ShowWorld and hasRoute() and WorldMapFrame and ShowUIPanel) then return false end
