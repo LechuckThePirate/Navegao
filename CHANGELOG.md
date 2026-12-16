@@ -6,6 +6,7 @@
   the zone in the middle), Alt-click adds a stop wherever you click, and Navegao!! has a button in OpenMap's menu and
   tray: a click shows or hides the route on the map, a right-click opens Navegao!!'s window.
 - New: "Route on the world map" in the options, to hide the route from the game's world map.
+- Fixed: in the game's AddOns list Navegao!! sat in no category; it is now under Map, as OpenMap is.
 - New: distance units in the options menu (Automatic, Meters, Yards; a click changes them). Automatic now goes by the
   realm's region, as Completao!! does: meters and km everywhere except on US realms, where it is yards.
 - Fixed: in the air, the yards shown (in the window and on the arrow) were to the flight master you took off from.
