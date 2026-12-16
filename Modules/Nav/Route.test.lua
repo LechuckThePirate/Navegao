@@ -143,6 +143,23 @@ describe("Route", function()
         assert.are.equal(At(0.1, 0.1).x, target.x) -- the arrow stays on the master
     end)
 
+    it("in the air, the arrow and the yards are to where the flight lands, along the way it flies", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        TakeTaxiNode(2)
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        StandAt(0.5, 0.1) -- on the way, not where it left from
+        local target = ns.Route_Target()
+        assert.are.equal(At(0.9, 0.9).x, target.x) -- Node 2 lands there
+        local line = ns.FlightLine(ns.Route().legs[1], ns.PlayerPoint())
+        local yards = 0
+        for k = 2, #line do yards = yards + ns.Distance(line[k - 1], line[k]) end
+        assert.near(yards, ns.Route_DistanceToTarget(), 1e-6)
+        assert.is_true(ns.Route_DistanceToTarget() > ns.Distance(ns.PlayerPoint(), target) - 1e-6)
+    end)
+
     it("on the way to a flight master, says which", function()
         OpenFlightMap({ [2] = true, [3] = true }, 1)
         ns.Route_Add(stop(0.88, 0.9, "Far"))

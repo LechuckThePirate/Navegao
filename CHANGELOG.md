@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: in the air, the yards shown (in the window and on the arrow) were to the flight master you took off from.
+  They are now to where the flight lands, along the way it flies.
 - New: while the route is planned again in the background, a turning arrow and "Planning the route..." show at the
   bottom left of the map (only when it takes more than a quarter of a second).
 - Fixed: off a zeppelin or a boat before its end (jumped off), the route stayed on "Take the zeppelin..." for

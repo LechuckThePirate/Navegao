@@ -197,8 +197,8 @@ end
 function ns.Panel_Refresh()
     if not (section and section:IsVisible()) then return end
     local route, stops = ns.Route(), ns.Route_Stops()
-    local target = ns.Route_Target()
-    section.dist:SetText(target and ns.FormatDistance(ns.Distance(ns.PlayerPoint(), target)) or "")
+    local yards = ns.Route_DistanceToTarget()
+    section.dist:SetText(yards and ns.FormatDistance(yards) or "")
     local y = -8
     section.now:ClearAllPoints()
     section.now:SetPoint("TOPLEFT", 8, y)
