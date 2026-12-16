@@ -79,6 +79,30 @@ describe("Shots (/navegao shots)", function()
         assert.are.equal("main_window,world_far,search,show_menu,options", names())
     end)
 
+    it("with OpenMap, frames the whole route on its seamless map", function()
+        local glide
+        WorldMapFrame.GetMapID = function() return 100 end
+        -- the canvas is the world as it is: canvas x, y = world u, v
+        _G.OpenMapAPI = {
+            major = 1, version = 7,
+            IsStitched = function() return true end,
+            CanvasFromWorldPos = function(c, x, y)
+                local _, mx, my = ns.MapFromPoint(ns.Point(c, x, y), 100)
+                return mx, my
+            end,
+            WorldFromMap = function(_, x, y) return x, y end,
+            ShowWorld = function(u, v, zoom) glide = { u, v, zoom } end,
+        }
+        ns.Route_Add(At(0.8, 0.3))
+        ns.Shots_Run()
+        _G.OpenMapAPI, WorldMapFrame.GetMapID = nil, nil
+        assert.are.equal("main_window,whole_route,world_far,search,show_menu,options,arrow,world_map,openmap", names())
+        assert.near(0.5, glide[1], 0.01) -- between the player (0.2, 0.3) and the stop (0.8, 0.3)
+        assert.near(0.3, glide[2], 0.01)
+        assert.near(1 / (0.6 * 1.3), glide[3], 0.01)
+        assert.is_false(WorldMapFrame:IsShown())
+    end)
+
     it("/navegao shots runs it", function()
         SlashCmdList.NAVEGAO("shots")
         assert.is_true(taken > 0)
