@@ -97,12 +97,17 @@ function ns.Bearing(from, to)
     return atan2(west, north)
 end
 
--- Meters outside the US English clients, yards in them (the option "units" forces one).
+-- Meters except on the US region's realms (as the game's own waypoint and TomTom do; as Completao!! does), yards
+-- there; where the client can't tell the region, by its language (US and UK English read in yards). The option
+-- "units" ("m" | "yd"; nil automatic, the options menu) forces one.
+local REGION_US = 1
 function ns.UseMetric()
     local unit = ns.Option("units", nil)
     if unit then return unit == "m" end
+    local region = GetCurrentRegion and GetCurrentRegion()
+    if region and region > 0 then return region ~= REGION_US end
     local locale = GetLocale()
-    return locale ~= "enUS"
+    return locale ~= "enUS" and locale ~= "enGB"
 end
 
 function ns.FormatDistance(yards)

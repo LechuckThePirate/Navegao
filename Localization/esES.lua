@@ -16,6 +16,12 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Hearthstone"] = "Hogar",
     ["Map"] = "Mapa",
     ["Not on it any more: plan again from here"] = "Ya no voy en él: recalcular desde aquí",
+    ["Automatic"] = "Automático",
+    ["Meters"] = "Metros",
+    ["Yards"] = "Yardas",
+    ["Distance units: %s"] = "Unidades de distancia: %s",
+    ["Automatic: meters, except on US realms. Click to change."] =
+        "Automático: metros, salvo en reinos de EE. UU. Haz clic para cambiarlo.",
     ["Planning the route..."] = "Planificando la ruta...",
     ["No way found to the next stop."] = "No hay forma de llegar a la siguiente parada.",
     ["On foot"] = "A pie",
