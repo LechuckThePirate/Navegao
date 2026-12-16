@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: taking a flight (and landing, opening a flight map, changing the stops) froze the game for about a second
+  while the route was planned again. Every replan now runs in the background; the route on screen stays till then.
+- Changed: a route of many stops handed over by another addon (Completao!!'s quest route) no longer freezes the
+  game for seconds: it is planned once, in the background, instead of once a stop ("Planning the route..." until then).
+  New in the API: `NavegaoAPI.NavigateThrough(stops)`.
+- Fixed: after landing (Rog'mar), the route could stay on "Go to Rog'mar" at 0 yards and never go on: two walks
+  in a row through the flight master where you stood. Two walks in a row are now one.
+- Fixed: reaching a stop froze the game for up to a second while the rest was planned again. The legs to the next
+  stop stand at once and are planned again in the background.
+- Fixed: in the air the route was sometimes planned again from where you were flying, and asked you to walk to the
+  flight master below ("Go to the flight master: Camp Taurajo"). In the air the flight you took is now always the
+  first leg, and the rest is planned from where it lands; nothing is planned from up there.
+- Fixed: with smart zoom on, a long leg running north or south (a flight, in the air) left your arrow out of the map:
+  the frame was measured along the map's width, and the window is wider than tall. It now fits the shorter side.
+- Changed: on Navegao's map and on the world map, only the leg under way is drawn bright and solid; the rest of the
+  route is faint and dashed, so it is clear which way to go now. After a click on a leg to look at it, that leg
+  is the bright one.
+- New: a click on a leg under the map ("On foot  Go to...", "Flight  Fly to...") zooms the map to just that leg; the
+  crosshair goes back to following you.
+- Changed: every leg of the route is listed under the map (no more "... and 19 more"): six at a time, the mouse
+  wheel over them scrolls the rest.
+- Changed: the list of stops under the route shows three at a time; the mouse wheel over it scrolls the rest, and a
+  stop you move up or down stays in sight.
+- New: a thin scroll bar beside both lists when they have more than they show; a click on it jumps there.
+
 ## 0.1.0-beta
 
 - New: with Completao!! installed, a click on a quest's pin on Navegao's map (a quest in your log, or one of its

@@ -196,6 +196,19 @@ function plan(from, to, opts, useGround)
         table.insert(legs, 1, leg)
         at = p[1]
     end
+    -- two walks in a row are one (through a master or a dock passed by, often where the player already stands: a
+    -- walk there of 0 yards was the first leg, never done, after every replan)
+    for i = #legs - 1, 1, -1 do
+        local a, b = legs[i], legs[i + 1]
+        if a.kind == "walk" and b.kind == "walk" then
+            local path = {}
+            for _, p in ipairs(a.path or {}) do path[#path + 1] = p end
+            path[#path + 1] = a.to
+            for _, p in ipairs(b.path or {}) do path[#path + 1] = p end
+            b.path, b.seconds = path, a.seconds + b.seconds
+            table.remove(legs, i)
+        end
+    end
     -- a walk that ends at a flight master or a dock says so; a ride says where it leaves from
     for i, leg in ipairs(legs) do
         local nextLeg = legs[i + 1]

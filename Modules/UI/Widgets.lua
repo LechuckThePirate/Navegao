@@ -70,3 +70,40 @@ function ns.IconButton(parent, size, icon, tip, onClick)
     b:SetScript("OnClick", onClick)
     return b
 end
+
+-- A dashed line: the pieces of the segment from (x1, y1) to (x2, y2) that are dashes `dash` long with `gap` between
+-- them, only those inside the box (minX, minY)-(maxX, maxY), appended to `out` as { ax, ay, bx, by }. `phase`: how far
+-- into a dash and its gap the segment starts, so a path of short segments keeps its rhythm; returns the phase at
+-- its end. At most MAX_DASHES pieces a segment.
+local MAX_DASHES = 300
+function ns.Dashes(out, x1, y1, x2, y2, dash, gap, phase, minX, minY, maxX, maxY)
+    local dx, dy = x2 - x1, y2 - y1
+    local len = math.sqrt(dx * dx + dy * dy)
+    local period = dash + gap
+    if len == 0 or period <= 0 then return phase end
+    -- the part of the segment inside the box (Liang-Barsky), as distances along it
+    local t0, t1 = 0, 1
+    for _, c in ipairs({ { -dx, x1 - minX }, { dx, maxX - x1 }, { -dy, y1 - minY }, { dy, maxY - y1 } }) do
+        local p, q = c[1], c[2]
+        if p == 0 then
+            if q < 0 then t0 = 2 end
+        else
+            local r = q / p
+            if p < 0 then t0 = math.max(t0, r) else t1 = math.min(t1, r) end
+        end
+    end
+    local nextPhase = (phase + len) % period
+    if t0 >= t1 then return nextPhase end
+    local from, to = t0 * len, t1 * len
+    local s = -phase + math.floor((from + phase) / period) * period
+    local count = 0
+    while s < to and count < MAX_DASHES do
+        local a, b = math.max(s, from), math.min(s + dash, to)
+        if b > a then
+            out[#out + 1] = { x1 + dx * a / len, y1 + dy * a / len, x1 + dx * b / len, y1 + dy * b / len }
+            count = count + 1
+        end
+        s = s + period
+    end
+    return nextPhase
+end

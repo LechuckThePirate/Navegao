@@ -67,12 +67,12 @@ describe("Route", function()
         _G.debugprofilestop = nil
         assert.is_false(ns.Work_Busy())
         assert.are_not.equal(before, ns.Route())
-        -- a stop added meanwhile is planned at once, the slices under way dropped
+        -- a stop added meanwhile drops the slices under way and plans again (at once on a fast machine)
         _G.debugprofilestop = function() clock = clock + 5; return clock end
         Elapse(10.5)
         assert.is_true(ns.Work_Busy())
-        ns.Route_Add(stop(0.5, 0.5, "B"))
         _G.debugprofilestop = nil
+        ns.Route_Add(stop(0.5, 0.5, "B"))
         assert.is_false(ns.Work_Busy())
         assert.are.equal(2, #ns.Route().legs)
     end)
@@ -97,6 +97,32 @@ describe("Route", function()
         assert.are.equal(1, #ns.Route_Stops())
         assert.are.equal("B", ns.Route().legs[1].to.title)
         assert.matches("You have arrived: A", WowMock.printed[#WowMock.printed], 1, true)
+    end)
+
+    it("reaching a stop keeps the legs to the next at once, numbered from it, and plans them again in slices", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        ns.Route_Add(stop(0.5, 0.5, "B"))
+        local started
+        local start = ns.Work_Start
+        ns.Work_Start = function(f) started = true return start(f) end
+        StandAt(0.3, 0.302)
+        Elapse(0.5)
+        ns.Work_Start = start
+        assert.is_true(started)
+        local legs = ns.Route().legs
+        assert.are.equal(1, legs[1].stop)
+        assert.are.equal("B", legs[#legs].to.title)
+    end)
+
+    it("never has two walks in a row (one through a master passed by is one walk)", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1) -- at Node 1's master
+        ns.Route_Add(stop(0.2, 0.3, "Near"))
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        local legs = ns.Route().legs
+        for i = 2, #legs do
+            assert.is_false(legs[i - 1].stop == legs[i].stop and legs[i - 1].kind == "walk" and legs[i].kind == "walk")
+        end
     end)
 
     it("the last stop reached leaves no route", function()
@@ -135,6 +161,50 @@ describe("Route", function()
         local legs = ns.Route().legs
         assert.are.equal(1, #legs)
         assert.are.equal("walk", legs[1].kind)
+    end)
+
+    it("in the air, the flight taken is the first leg and nothing is planned from up there", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        TakeTaxiNode(3) -- not the flight the plan said: the one taken counts
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        StandAt(0.5, 0.5) -- up in the air, over another master's land
+        ns.Route_Add(stop(0.3, 0.3, "Later")) -- a change while flying plans again
+        Elapse(30)
+        local legs = ns.Route().legs
+        assert.are.equal("fly", legs[1].kind)
+        assert.are.equal(3, legs[1].toNode)
+        assert.are.equal(1, legs[1].from)
+        assert.is_true(ns.Route_InFlight())
+    end)
+
+    it("on take-off plans again in slices, the old route kept till then", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        local before = ns.Route()
+        local clock = 0
+        _G.debugprofilestop = function() clock = clock + 5 return clock end
+        TakeTaxiNode(2)
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        assert.is_true(ns.Work_Busy())
+        assert.are.equal(before, ns.Route())
+        _G.debugprofilestop = nil
+        for _ = 1, 5 do Elapse(0.02) end
+        assert.is_false(ns.Work_Busy())
+        assert.are.equal("fly", ns.Route().legs[1].kind)
+    end)
+
+    it("in the air with no flight known, the route stays as it was", function()
+        ns.Route_Add(stop(0.3, 0.3, "Near"))
+        local before = ns.Route()
+        WowMock.onTaxi = true
+        StandAt(0.9, 0.9)
+        ns.Route_Replan()
+        assert.are.equal(before, ns.Route())
     end)
 
     it("says when the next stop can't be reached", function()

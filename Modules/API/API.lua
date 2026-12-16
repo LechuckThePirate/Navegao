@@ -5,6 +5,9 @@ local _, ns = ...
 --
 --   NavegaoAPI.NavigateTo(mapID, x, y, title)  -> true: the route becomes just that spot
 --   NavegaoAPI.AddStop(mapID, x, y, title)     -> true: one more stop at the end of the route
+--   NavegaoAPI.NavigateThrough(stops)          -> how many went in: the route becomes these spots, in order, each
+--                                                 { mapID, x, y, title }; planned once in the background (better
+--                                                 than NavigateTo then AddStop for each, which plans every time)
 --   NavegaoAPI.Clear()
 --   NavegaoAPI.GetStops()                      -> { { title = ... }, ... } in order
 --   NavegaoAPI.IsNavigating()                  -> whether there is a route
@@ -28,6 +31,15 @@ NavegaoAPI = {
         local p = point(mapID, x, y, title)
         if not (p and ns.char) then return false end
         return ns.Route_Add(p)
+    end,
+    NavigateThrough = function(stops)
+        if not (ns.char and type(stops) == "table") then return 0 end
+        local points = {}
+        for _, s in ipairs(stops) do
+            local p = type(s) == "table" and point(s[1], s[2], s[3], s[4])
+            if p then points[#points + 1] = p end
+        end
+        return ns.Route_SetAll(points)
     end,
     Clear = function()
         if ns.char then ns.Route_Clear() end

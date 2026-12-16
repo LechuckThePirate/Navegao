@@ -143,10 +143,27 @@ end
 
 local replan
 
+-- The flight the player took at the master (Taxi.lua knows it from TakeTaxiNode), as a leg: in the air it is the
+-- first leg whatever the legs said before (a plan made on the ground may have counted on another flight, or none).
+local function takenFlight()
+    local t = ns.Taxi_Taken and ns.Taxi_Taken()
+    if not t then return nil end
+    local trip = ns.TaxiTrip(t.from, t.to)
+    local n = ns.TaxiNode(t.to)
+    if not (trip and n) then return nil end
+    local seconds = math.max(0, trip.seconds - (GetTime() - t.started))
+    return { kind = "fly", from = t.from, toNode = t.to, hops = trip.hops, seconds = seconds,
+        to = ns.Point(n.c, n.x, n.y, ns.TaxiName(n.id)) }
+end
+
 -- Works the legs out again now (something changed: a stop, a flight, the hearthstone), dropping a replan under way.
+-- Every replan runs in slices (ns.Work_Start: its first slice at once, the rest a slice a frame), the old legs kept
+-- till it is done: a whole plan at once stalled the game up to a second (on take-off, on landing, at a flight map).
+-- A new one drops the one under way, which was planning from older stops or an older spot.
 function ns.Route_Replan()
     ns.Work_Cancel()
-    replan()
+    lastPlan = GetTime()
+    ns.Work_Start(replan)
 end
 
 -- Works them out again a slice a frame (ns.Work_Start), the old legs kept till then: the check every few seconds
@@ -170,10 +187,17 @@ function replan()
     if not at then return end
     if route then watchBoarding(at) end -- (after a loading screen this comes before any tick)
     local legs, total, hearthUsed = {}, 0, false
-    -- in the air (or aboard), the rest is planned from where the flight lands (the ride docks), it kept as the first leg
+    -- in the air (or aboard), the rest is planned from where the flight lands (the ride docks), it kept as the first
+    -- leg: never from where the player is up there, which would send them to whatever master is below
     local _, flight = ns.Route_FlightLeg()
     local _, ride = ns.Route_RideLeg()
-    if flight and ns.Route_InFlight() then
+    local inAir = ns.Route_InFlight()
+    flight = inAir and (takenFlight() or flight) or nil
+    if inAir and not flight then
+        notify() -- in the air with no flight known: the route stays as it was till landing
+        return
+    end
+    if flight then
         flight.last = false
         legs[1], total, at = flight, flight.seconds, flight.to
     elseif ride and ns.Route_Aboard() then
@@ -243,6 +267,24 @@ function ns.Route_Move(i, delta)
     ns.Route_Replan()
 end
 
+-- Forgets the route and goes through these points, in order: planned once, in slices (a stop added at a time
+-- would plan the whole route again for each, all at once: seconds of stall for a dozen stops). Until the plan is
+-- done the route has the stops and no legs yet. Returns how many points went in.
+function ns.Route_SetAll(points)
+    local stops = {}
+    for _, p in ipairs(points or {}) do
+        if p and p.c and p.x and p.y then stops[#stops + 1] = copyPoint(p) end
+    end
+    if #stops == 0 then return 0 end
+    ns.char.stops = stops
+    route = { legs = {}, seconds = 0, planning = true }
+    notify()
+    ns.Work_Cancel()
+    replanInSlices()
+    added(stops[1])
+    return #stops
+end
+
 function ns.Route_Clear()
     ns.char.stops = {}
     ns.Route_Replan()
@@ -259,6 +301,7 @@ function ns.Route_Instruction(leg)
     leg = leg or ns.Route_CurrentLeg()
     if not leg then
         if route and route.failed then return L["No way found to the next stop."] end
+        if route and route.planning then return L["Planning the route..."] end
         return ""
     end
     if leg.kind == "fly" then return L["Fly to %s"]:format(ns.TaxiName(leg.toNode)) end
@@ -325,6 +368,23 @@ end
 local function arrive()
     local stop = table.remove(ns.char.stops, 1)
     if stop then print("|cff5fd3f0Navegao!!|r " .. L["You have arrived: %s"]:format(stop.title or L["stop"])) end
+    -- the legs to the next stops were planned already: they stand at once (less the ones to this stop), and are
+    -- planned again from here in slices, not all at once (a stall of up to a second, the terrain's floods)
+    if route and #ns.char.stops > 0 then
+        local legs, total = {}, 0
+        for _, leg in ipairs(route.legs) do
+            if leg.stop and leg.stop > 1 then
+                leg.stop = leg.stop - 1
+                legs[#legs + 1] = leg
+                total = total + (leg.seconds or 0)
+            end
+        end
+        route = { legs = legs, seconds = total, failed = route.failed and route.failed > 1 and route.failed - 1 or nil }
+        notify()
+        ns.Work_Cancel()
+        replanInSlices()
+        return
+    end
     ns.Route_Replan()
 end
 
@@ -333,7 +393,11 @@ function ns.Route_Tick()
     if not route then return end
     watchBoarding(ns.PlayerPoint())
     if ns.Route_InFlight() then
-        flying = true
+        -- just took off: the flight taken becomes the first leg (the walk to its master is behind)
+        if not flying then
+            flying = true
+            ns.Route_Replan()
+        end
         return
     end
     if flying then -- just landed

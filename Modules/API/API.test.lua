@@ -19,6 +19,26 @@ describe("NavegaoAPI", function()
         assert.are.equal(1, #NavegaoAPI.GetStops())
     end)
 
+    it("navigates through several spots at once, planned once and in slices", function()
+        NavegaoAPI.NavigateTo(100, 0.9, 0.9, "Old")
+        local starts, start = 0, ns.Work_Start
+        ns.Work_Start = function(f)
+            starts = starts + 1
+            assert.are.equal("Planning the route...", ns.Route_Instruction())
+            return start(f)
+        end
+        local n = NavegaoAPI.NavigateThrough({
+            { 100, 0.25, 0.75, "A" }, { 999, 0.5, 0.5, "nowhere" }, { 100, 50, 20, "B" }, "junk",
+        })
+        ns.Work_Start = start
+        assert.are.equal(2, n)
+        assert.are.equal(1, starts)
+        assert.are.same({ { title = "A" }, { title = "B" } }, NavegaoAPI.GetStops())
+        assert.are.equal("B", ns.Route().legs[#ns.Route().legs].to.title)
+        assert.are.equal(0, NavegaoAPI.NavigateThrough({}))
+        assert.are.equal(2, #NavegaoAPI.GetStops()) -- nothing given: the route stays
+    end)
+
     it("refuses what can't be placed", function()
         assert.is_false(NavegaoAPI.NavigateTo(999, 0.5, 0.5))
         assert.is_false(NavegaoAPI.AddStop("x", 0.5, 0.5))

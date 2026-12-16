@@ -22,6 +22,9 @@ local DEFAULT_SPAN = 1200
 local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep water
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
+-- the legs other than the one under way are drawn this much fainter (and thinner)
+local ROUTE_DIM = 0.35
+local ROUTE_DASH, ROUTE_GAP = 7, 6 -- and dashed: pixels of each dash and of the gap after it
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },
     boat = { 0.2, 0.9, 0.8, 0.95 }, zeppelin = { 1, 0.55, 0.2, 0.95 } }
 -- the buttons' icons
@@ -105,6 +108,9 @@ end
 local screen       -- the window
 local view         -- the view shown
 local follow = true
+-- The leg last fitted in the map by a click on it (while the map doesn't follow the player): it is the one drawn
+-- bright then, instead of the leg under way.
+local focusLeg
 local lines, marks, pins = {}, {}, {}
 local dragging
 local gliding      -- the view on its way to show a stop: { fromX, fromY, toX, toY, t }
@@ -310,25 +316,40 @@ end
 
 local function drawRoute()
     local n = 0
+    local dim, phase = false, 0
+    local w, h = size()
+    local pieces
+    local function piece(x1, y1, x2, y2, kind)
+        n = n + 1
+        local l = line(n)
+        local color = ROUTE_COLORS[kind]
+        l:SetColorTexture(color[1], color[2], color[3], color[4] * (dim and ROUTE_DIM or 1))
+        l:SetThickness(dim and 3 or 4)
+        l:SetStartPoint("CENTER", screen.map, x1, y1)
+        l:SetEndPoint("CENTER", screen.map, x2, y2)
+        l:Show()
+    end
+    -- the leg under way solid; the others faint and dashed (only the dashes on the map are drawn)
     local function segment(a, b, kind)
         if not (a and b) then return end
         local x1, y1 = screenOf(a)
         local x2, y2 = screenOf(b)
         if not (x1 and x2) then return end
-        n = n + 1
-        local l = line(n)
-        local color = ROUTE_COLORS[kind]
-        l:SetColorTexture(color[1], color[2], color[3], color[4])
-        l:SetStartPoint("CENTER", screen.map, x1, y1)
-        l:SetEndPoint("CENTER", screen.map, x2, y2)
-        l:Show()
+        if not dim then return piece(x1, y1, x2, y2, kind) end
+        pieces = {}
+        phase = ns.Dashes(pieces, x1, y1, x2, y2, ROUTE_DASH, ROUTE_GAP, phase, -w / 2, -h / 2, w / 2, h / 2)
+        for _, p in ipairs(pieces) do piece(p[1], p[2], p[3], p[4], kind) end
     end
     local route = ns.Route()
     local at = ns.PlayerPoint()
     -- in the air: straight from the player to where the flight lands (the walk to its master, if still there, is over)
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
+    -- the leg under way is drawn bright and the rest faint, so it is clear which way to go now
+    local legs = route and route.legs or {}
+    local bright = (not follow and focusLeg and legs[focusLeg]) or (flightIndex and legs[flightIndex]) or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
+            dim, phase = leg ~= bright, 0
             if leg.kind == "fly" then
                 -- the way it really flies; in the air, from the player on
                 local points = ns.FlightLine(leg, i == flightIndex and at or nil)
@@ -558,7 +579,9 @@ local function smartTarget()
 end
 
 -- Moves the view toward the frame of the leg; false when there is no leg to frame (or it is held).
-local function smartFrame(here, w)
+-- The spans are measured along the map's shorter side (a window wider than tall, or turning heading up): framed
+-- along the longer one, a leg running down the short side put the player out of the map.
+local function smartFrame(here, w, h)
     local target, key = smartTarget()
     if not target or target.c ~= here.c then return false end
     if smartHeld then
@@ -577,7 +600,7 @@ local function smartFrame(here, w)
     local now = GetTime()
     local k = smartAt and (1 - math.exp(-(now - smartAt) * SMART_SPEED)) or 1
     smartAt = now
-    local scale = w / span
+    local scale = math.min(w, h) / span
     view.x, view.y = view.x + (cx - view.x) * k, view.y + (cy - view.y) * k
     view.scale = math.exp(math.log(view.scale) + (math.log(scale) - math.log(view.scale)) * k)
     return true
@@ -607,7 +630,7 @@ function ns.Screen_Update()
     local facing = ns.PlayerFacing() or 0
     local w, h = size()
     if follow and here then
-        if not (smartOn() and smartFrame(here, w)) then
+        if not (smartOn() and smartFrame(here, w, h)) then
             smartAt = nil
             local ax, ay = ns.ToAtlas(here)
             if ax then view.x, view.y = ax, ay end
@@ -700,10 +723,17 @@ end
 -- fitted in the map with a margin, north up. It stops following the player (the crosshair brings that back).
 -- The margin keeps it clear of the map's buttons: a column of them down each side (FIT_SIDE pixels) and room top
 -- and bottom (FIT_ENDS), then a fifth more round the route.
-local FIT_SIDE, FIT_ENDS, FIT_MARGIN = 40, 24, 1.2
-function ns.Screen_FitRoute()
+-- `legIndex`: only that leg (a click on it under the map), shown at least LEG_MIN_SPAN yards across, so a leg of a
+-- few steps (from a landing to the flight master beside it) doesn't zoom in on nothing.
+local FIT_SIDE, FIT_ENDS, FIT_MARGIN, LEG_MIN_SPAN = 40, 24, 1.2, 250
+function ns.Screen_FitRoute(legIndex)
     if not (screen and screen:IsShown() and view) then return false end
     local route = ns.Route()
+    local legs = route and route.legs or {}
+    if legIndex then
+        if not legs[legIndex] then return false end
+        legs = { legs[legIndex] }
+    end
     local x1, x2, y1, y2
     local function add(p)
         if not p then return end
@@ -712,8 +742,13 @@ function ns.Screen_FitRoute()
         x1, x2 = math.min(x1 or ax, ax), math.max(x2 or ax, ax)
         y1, y2 = math.min(y1 or ay, ay), math.max(y2 or ay, ay)
     end
-    add(ns.PlayerPoint())
-    for _, leg in ipairs(route and route.legs or {}) do
+    -- where the route (or the leg) starts: a leg's own `from` is only there when it isn't the previous leg's end
+    if not legIndex or legIndex == 1 then
+        add(ns.PlayerPoint())
+    else
+        add(route.legs[legIndex - 1].to)
+    end
+    for _, leg in ipairs(legs) do
         if leg.kind == "fly" then
             for _, p in ipairs(ns.FlightLine(leg)) do add(p) end
         else
@@ -722,11 +757,15 @@ function ns.Screen_FitRoute()
         end
         add(leg.to)
     end
-    for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    if not legIndex then
+        for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    end
     if not x1 then return false end
     local w, h = size()
-    local across, down = math.max(y2 - y1, 1) * FIT_MARGIN, math.max(x2 - x1, 1) * FIT_MARGIN -- (east-west, north-south)
+    local least = legIndex and LEG_MIN_SPAN or 1
+    local across, down = math.max(y2 - y1, least) * FIT_MARGIN, math.max(x2 - x1, least) * FIT_MARGIN -- (east-west, north-south)
     follow, gliding, smartAt = false, nil, nil
+    focusLeg = legIndex
     view.angle = 0
     setScale(math.min(math.max(w - 2 * FIT_SIDE, 40) / across, math.max(h - 2 * FIT_ENDS, 40) / down))
     view.x, view.y = (x1 + x2) / 2, (y1 + y2) / 2
