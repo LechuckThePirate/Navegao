@@ -74,6 +74,13 @@ On foot in gold, flights in blue through every stop, the hearthstone in violet.
 
 ![The route on the world map](https://media.joanvilarino.online/navegao/images/screencaps/world_map.png)
 
+### Works with OpenMap
+With **OpenMap**'s seamless world map, the whole route is drawn across
+every zone at any zoom, Alt-click adds a stop wherever you click, and Navegao!! has a button in OpenMap's menu: a
+click shows or hides the route, a right-click opens Navegao!!'s window.
+
+![The whole route on OpenMap's seamless map](https://media.joanvilarino.online/navegao/images/screencaps/openmap.png)
+
 ### Options
 Follow roads, avoid mountains and cliffs, smart zoom (the map frames the leg under way) and TomTom's arrow
 instead of Navegao's, in the gear's drop-down. A minimap button opens the window (right click: the options).
