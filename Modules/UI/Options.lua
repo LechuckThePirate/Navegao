@@ -21,6 +21,24 @@ ns.OPTIONS = {
         changed = function() ns.Arrow_Refresh(ns.Route()) end },
 }
 
+-- Distance units, under the checks: a click goes Automatic -> Meters -> Yards (the option "units", Geo.lua).
+local UNITS = { { value = nil, name = L["Automatic"] }, { value = "m", name = L["Meters"] }, { value = "yd", name = L["Yards"] } }
+
+local function unitsLabel()
+    local unit, shown = ns.Option("units", nil), L["Automatic"]
+    for _, u in ipairs(UNITS) do if u.value == unit then shown = u.name end end
+    if not unit then shown = shown .. " (" .. (ns.UseMetric() and L["Meters"] or L["Yards"]) .. ")" end
+    return L["Distance units: %s"]:format(shown)
+end
+
+function ns.Options_NextUnits()
+    local unit, at = ns.Option("units", nil), 1
+    for i, u in ipairs(UNITS) do if u.value == unit then at = i end end
+    ns.SetOption("units", UNITS[at % #UNITS + 1].value)
+    if ns.Screen_Update then ns.Screen_Update() end
+    if ns.Arrow_Refresh then ns.Arrow_Refresh(ns.Route()) end
+end
+
 local function get(o)
     if o.get then return o.get() end
     return ns.Option(o.key, o.default)
@@ -60,7 +78,26 @@ function ns.Options_Menu(anchor, alignRight)
             check:SetScript("OnLeave", function() GameTooltip:Hide() end)
             menu.checks[i] = check
         end
-        menu:SetSize(230, 12 + #ns.OPTIONS * 22)
+        local units = CreateFrame("Button", nil, menu)
+        units:SetSize(218, 20)
+        units:SetPoint("TOPLEFT", 8, -8 - #ns.OPTIONS * 22)
+        units.text = units:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        units.text:SetPoint("LEFT", 2, 0)
+        units.light = units:CreateTexture(nil, "HIGHLIGHT")
+        units.light:SetAllPoints()
+        units.light:SetColorTexture(0.37, 0.83, 0.94, 0.15)
+        units:SetScript("OnClick", function(self)
+            ns.Options_NextUnits()
+            self.text:SetText(unitsLabel())
+        end)
+        units:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L["Automatic: meters, except on US realms. Click to change."], nil, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        units:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        menu.units = units
+        menu:SetSize(230, 14 + #ns.OPTIONS * 22 + 22)
         tinsert(UISpecialFrames, "NavegaoOptionsMenu")
         menu:Hide()
     end
@@ -71,6 +108,7 @@ function ns.Options_Menu(anchor, alignRight)
         check:SetEnabled(available)
         check.label:SetText(check.option.label .. (available and "" or ("  |cff777777(" .. L["not installed"] .. ")|r")))
     end
+    menu.units.text:SetText(unitsLabel())
     menu:ClearAllPoints()
     if alignRight then
         menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)

@@ -38,14 +38,23 @@ describe("Geo", function()
         assert.is_nil(ns.Bearing(here, here))
     end)
 
-    it("writes distances in yards for US English and meters elsewhere, or as the option says", function()
-        WowMock.locale = "enUS"
+    it("writes distances in yards on US realms and meters on the others, or as the option says", function()
+        _G.GetCurrentRegion = function() return 1 end -- US
+        WowMock.locale = "esES"
         assert.are.equal("500 yd", ns.FormatDistance(500))
         assert.are.equal("1.5k yd", ns.FormatDistance(1500))
-        WowMock.locale = "esES"
+        _G.GetCurrentRegion = function() return 3 end -- EU
+        WowMock.locale = "enGB"
         assert.are.equal("457 m", ns.FormatDistance(500))
+        assert.are.equal("1.4 km", ns.FormatDistance(1500))
         ns.SetOption("units", "yd")
         assert.are.equal("500 yd", ns.FormatDistance(500))
+        ns.SetOption("units", nil)
+        _G.GetCurrentRegion = nil -- the region unknown: by the language
+        WowMock.locale = "enGB"
+        assert.are.equal("500 yd", ns.FormatDistance(500))
+        WowMock.locale = "esES"
+        assert.are.equal("457 m", ns.FormatDistance(500))
     end)
 
     it("writes times in seconds, minutes or hours", function()
