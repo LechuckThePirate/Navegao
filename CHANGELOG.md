@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: after landing (Rog'mar), the route could stay on "Go to Rog'mar" at 0 yards and never go on: two walks
+  in a row through the flight master where you stood. Two walks in a row are now one.
+- Fixed: reaching a stop froze the game for up to a second while the rest was planned again. The legs to the next
+  stop stand at once and are planned again in the background.
 - Fixed: in the air the route was sometimes planned again from where you were flying, and asked you to walk to the
   flight master below ("Go to the flight master: Camp Taurajo"). In the air the flight you took is now always the
   first leg, and the rest is planned from where it lands; nothing is planned from up there.

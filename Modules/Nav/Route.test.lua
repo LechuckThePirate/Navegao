@@ -99,6 +99,32 @@ describe("Route", function()
         assert.matches("You have arrived: A", WowMock.printed[#WowMock.printed], 1, true)
     end)
 
+    it("reaching a stop keeps the legs to the next at once, numbered from it, and plans them again in slices", function()
+        ns.Route_Add(stop(0.3, 0.3, "A"))
+        ns.Route_Add(stop(0.5, 0.5, "B"))
+        local started
+        local start = ns.Work_Start
+        ns.Work_Start = function(f) started = true return start(f) end
+        StandAt(0.3, 0.302)
+        Elapse(0.5)
+        ns.Work_Start = start
+        assert.is_true(started)
+        local legs = ns.Route().legs
+        assert.are.equal(1, legs[1].stop)
+        assert.are.equal("B", legs[#legs].to.title)
+    end)
+
+    it("never has two walks in a row (one through a master passed by is one walk)", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1) -- at Node 1's master
+        ns.Route_Add(stop(0.2, 0.3, "Near"))
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        local legs = ns.Route().legs
+        for i = 2, #legs do
+            assert.is_false(legs[i - 1].stop == legs[i].stop and legs[i - 1].kind == "walk" and legs[i].kind == "walk")
+        end
+    end)
+
     it("the last stop reached leaves no route", function()
         ns.Route_Add(stop(0.3, 0.3, "A"))
         StandAt(0.3, 0.3)

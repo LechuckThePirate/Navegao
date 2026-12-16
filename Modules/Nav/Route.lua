@@ -345,6 +345,23 @@ end
 local function arrive()
     local stop = table.remove(ns.char.stops, 1)
     if stop then print("|cff5fd3f0Navegao!!|r " .. L["You have arrived: %s"]:format(stop.title or L["stop"])) end
+    -- the legs to the next stops were planned already: they stand at once (less the ones to this stop), and are
+    -- planned again from here in slices, not all at once (a stall of up to a second, the terrain's floods)
+    if route and #ns.char.stops > 0 then
+        local legs, total = {}, 0
+        for _, leg in ipairs(route.legs) do
+            if leg.stop and leg.stop > 1 then
+                leg.stop = leg.stop - 1
+                legs[#legs + 1] = leg
+                total = total + (leg.seconds or 0)
+            end
+        end
+        route = { legs = legs, seconds = total, failed = route.failed and route.failed > 1 and route.failed - 1 or nil }
+        notify()
+        ns.Work_Cancel()
+        replanInSlices()
+        return
+    end
     ns.Route_Replan()
 end
 
