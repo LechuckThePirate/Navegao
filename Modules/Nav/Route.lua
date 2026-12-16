@@ -416,13 +416,20 @@ function ns.Route_Tick()
         end
     elseif ns.IsRide(leg) then
         -- aboard, the player crosses the sea: no plan from there until the ride ends (or it plainly never happened)
+        -- (once: a replan runs in slices, and starting it again at every tick would never let it end)
         local d = ns.Distance(here, leg.to)
-        if (d and d < RIDE_ARRIVE_YARDS) or GetTime() - lastPlan > leg.seconds * 2 + 120 then ns.Route_Replan() end
+        if not leg.ended and ((d and d < RIDE_ARRIVE_YARDS) or GetTime() - lastPlan > leg.seconds * 2 + 120) then
+            leg.ended = true
+            ns.Route_Replan()
+        end
         return
     elseif leg.kind == "hearth" then
         local d = ns.Distance(here, leg.to)
         if d and d < 200 then
-            ns.Route_Replan()
+            if not leg.ended then -- (once, as above)
+                leg.ended = true
+                ns.Route_Replan()
+            end
             return
         end
     end

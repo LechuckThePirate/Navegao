@@ -48,4 +48,20 @@ describe("Hearth", function()
         WowMock.hearthstones = 0
         assert.is_false(ns.HearthReady())
     end)
+
+    it("just used, is not ready even while the game tells no cooldown yet (the loading screen)", function()
+        WowMock.bind = "Lakeshire"
+        WowMock.time = 100
+        FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8690)
+        assert.is_false(ns.HearthReady())
+        WowMock.time = 300
+        assert.is_true(ns.HearthReady())
+    end)
+
+    it("is no way from home itself", function()
+        WowMock.bind = "Lakeshire"
+        FireEvent("CHAT_MSG_SYSTEM", "") -- home here, at the middle
+        ns.Route_Add(At(0.5, 0.3))
+        for _, leg in ipairs(ns.Route().legs) do assert.are_not.equal("hearth", leg.kind) end
+    end)
 end)
