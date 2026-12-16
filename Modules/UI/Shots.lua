@@ -33,7 +33,8 @@ local function rectOf(frames, pad)
     local l, r, b, t
     for _, f in ipairs(frames) do
         if f and f.IsShown and f:IsShown() and f:GetLeft() and f:GetRight() and f:GetBottom() and f:GetTop() then
-            local s = f:GetEffectiveScale() / ui -- the frame's units in the interface's
+            -- the frame's units in the interface's (a text has its frame's scale)
+            local s = (f.GetEffectiveScale and f or f:GetParent()):GetEffectiveScale() / ui
             l = math.min(l or math.huge, f:GetLeft() * s)
             r = math.max(r or -math.huge, f:GetRight() * s)
             b = math.min(b or math.huge, f:GetBottom() * s)
@@ -156,11 +157,14 @@ local function scenes(ctx)
         ensureScreen()
         ns.Options_Menu(ns.Screen_Frame().title.options)
     end, cleanup = hideMenus })
-    -- (wide: the arrow's text under it is wider than the arrow)
-    add({ name = "arrow", pad = { 90, 20, 90, 20 }, setup = function()
+    -- (with its texts: the leg's name under the arrow is wider than it)
+    add({ name = "arrow", pad = { 20, 20, 20, 20 }, setup = function()
         if not hasRoute() then return false end
     end, frames = function()
-        return { ns.Arrow_UsesTomTom() and _G.TomTomCrazyArrow or ns.Arrow_Frame() }
+        local arrow = ns.Arrow_UsesTomTom() and _G.TomTomCrazyArrow
+        if arrow then return { arrow, arrow.title, arrow.status, arrow.tta } end
+        arrow = ns.Arrow_Frame()
+        return { arrow, arrow and arrow.dist, arrow and arrow.text }
     end })
     add({ name = "world_map", frames = function() return { WorldMapFrame } end, pad = MAP_PAD, wait = OPENMAP_WAIT, setup = function()
         if not (hasRoute() and WorldMapFrame and ShowUIPanel) then return false end
