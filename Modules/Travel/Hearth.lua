@@ -26,9 +26,15 @@ local function cooldownLeft()
     return math.max(0, start + duration - GetTime())
 end
 
+-- When it was last used (GetTime): right after the loading screen the game can still tell no cooldown, and a plan
+-- made then would use it again.
+local usedAt
+local JUST_USED = 120
+
 -- The hearthstone can be used now (in the bags and off cooldown).
 function ns.HearthReady()
     if GetItemCount and GetItemCount(HEARTHSTONE) == 0 then return false end
+    if usedAt and GetTime() - usedAt < JUST_USED then return false end
     return cooldownLeft() == 0
 end
 
@@ -48,7 +54,7 @@ end
 local hearthed = false
 function ns.Hearth_SpellSucceeded(unit, spellID)
     if unit == "player" and spellID == HEARTH_SPELL then
-        hearthed = true
+        hearthed, usedAt = true, GetTime()
         C_Timer.After(3, function()
             if hearthed then hearthed = false; remember() end
         end)

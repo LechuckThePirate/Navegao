@@ -11,6 +11,7 @@ local _, ns = ...
 -- masters, boats and zeppelins join their docks, and the hearthstone goes home from the start. Dijkstra over it (a few dozen nodes).
 
 ns.ARRIVE_YARDS = 15 -- closer than this to a leg's end, it is done
+local HOME_YARDS = 200 -- closer than this to home, the hearthstone takes nowhere
 
 -- A boat or zeppelin leg.
 function ns.IsRide(leg)
@@ -152,7 +153,10 @@ function plan(from, to, opts, useGround)
                 end
             end
         end
-        if u == 1 and home then list[#list + 1] = { home, ns.HEARTH_TIME, { kind = "hearth" } } end
+        -- (not from home itself: just come back by it, a plan made there sent the player home again)
+        if u == 1 and home and (ns.Distance(points[1], points[home]) or math.huge) >= HOME_YARDS then
+            list[#list + 1] = { home, ns.HEARTH_TIME, { kind = "hearth" } }
+        end
         return list
     end
 

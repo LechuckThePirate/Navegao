@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: after using the hearthstone, the route could still say "Use your hearthstone" once home: the plan made
+  right after the loading screen, when the game tells no cooldown yet, used it again. A hearthstone just used, or
+  one that would take you where you already are, is no longer part of the route.
 - Fixed: taking a flight (and landing, opening a flight map, changing the stops) froze the game for about a second
   while the route was planned again. Every replan now runs in the background; the route on screen stays till then.
 - Changed: a route of many stops handed over by another addon (Completao!!'s quest route) no longer freezes the
