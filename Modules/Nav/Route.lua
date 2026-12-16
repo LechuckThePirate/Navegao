@@ -157,9 +157,13 @@ local function takenFlight()
 end
 
 -- Works the legs out again now (something changed: a stop, a flight, the hearthstone), dropping a replan under way.
+-- Every replan runs in slices (ns.Work_Start: its first slice at once, the rest a slice a frame), the old legs kept
+-- till it is done: a whole plan at once stalled the game up to a second (on take-off, on landing, at a flight map).
+-- A new one drops the one under way, which was planning from older stops or an older spot.
 function ns.Route_Replan()
     ns.Work_Cancel()
-    replan()
+    lastPlan = GetTime()
+    ns.Work_Start(replan)
 end
 
 -- Works them out again a slice a frame (ns.Work_Start), the old legs kept till then: the check every few seconds

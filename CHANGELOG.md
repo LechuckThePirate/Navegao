@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: taking a flight (and landing, opening a flight map, changing the stops) froze the game for about a second
+  while the route was planned again. Every replan now runs in the background; the route on screen stays till then.
 - Changed: a route of many stops handed over by another addon (Completao!!'s quest route) no longer freezes the
   game for seconds: it is planned once, in the background, instead of once a stop ("Planning the route..." until then).
   New in the API: `NavegaoAPI.NavigateThrough(stops)`.

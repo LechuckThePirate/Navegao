@@ -67,12 +67,12 @@ describe("Route", function()
         _G.debugprofilestop = nil
         assert.is_false(ns.Work_Busy())
         assert.are_not.equal(before, ns.Route())
-        -- a stop added meanwhile is planned at once, the slices under way dropped
+        -- a stop added meanwhile drops the slices under way and plans again (at once on a fast machine)
         _G.debugprofilestop = function() clock = clock + 5; return clock end
         Elapse(10.5)
         assert.is_true(ns.Work_Busy())
-        ns.Route_Add(stop(0.5, 0.5, "B"))
         _G.debugprofilestop = nil
+        ns.Route_Add(stop(0.5, 0.5, "B"))
         assert.is_false(ns.Work_Busy())
         assert.are.equal(2, #ns.Route().legs)
     end)
@@ -178,6 +178,24 @@ describe("Route", function()
         assert.are.equal(3, legs[1].toNode)
         assert.are.equal(1, legs[1].from)
         assert.is_true(ns.Route_InFlight())
+    end)
+
+    it("on take-off plans again in slices, the old route kept till then", function()
+        OpenFlightMap({ [2] = true, [3] = true }, 1)
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.88, 0.9, "Far"))
+        local before = ns.Route()
+        local clock = 0
+        _G.debugprofilestop = function() clock = clock + 5 return clock end
+        TakeTaxiNode(2)
+        WowMock.onTaxi = true
+        Elapse(0.5)
+        assert.is_true(ns.Work_Busy())
+        assert.are.equal(before, ns.Route())
+        _G.debugprofilestop = nil
+        for _ = 1, 5 do Elapse(0.02) end
+        assert.is_false(ns.Work_Busy())
+        assert.are.equal("fly", ns.Route().legs[1].kind)
     end)
 
     it("in the air with no flight known, the route stays as it was", function()
