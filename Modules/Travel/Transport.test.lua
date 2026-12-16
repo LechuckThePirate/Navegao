@@ -125,6 +125,45 @@ describe("Transport", function()
         assert.are.same({ "walk" }, kinds(ns.Route().legs))
     end)
 
+    it("aboard but no longer moving like a ride, the player got off: planned again from there", function()
+        StandAt(0.9, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        StandAt(0.95, 0.5)
+        Elapse(0.5)
+        StandAt(0.99, 0.5) -- aboard
+        Elapse(0.5)
+        assert.is_true(ns.Route_Aboard())
+        for _ = 1, 10 do Elapse(0.5) end -- still moving with it, in the mock: on the same spot, but not long
+        assert.is_true(ns.Route_Aboard())
+        for _ = 1, 20 do Elapse(0.5) end -- ten seconds and more without moving like a ride
+        assert.is_false(ns.Route_Aboard())
+        assert.are.equal("walk", ns.Route().legs[1].kind)
+    end)
+
+    it("after the loading screen, got off short of the dock: walks from there, not boarded again", function()
+        StandAt(0.9, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        StandAt(0.15, 0.5, 1) -- on the other continent, short of the dock
+        FireEvent("PLAYER_ENTERING_WORLD")
+        assert.are.same({ "boat", "walk" }, kinds(ns.Route().legs))
+        for _ = 1, 30 do Elapse(0.5) end
+        assert.are.same({ "walk" }, kinds(ns.Route().legs))
+        assert.is_false(ns.Route_Aboard())
+    end)
+
+    it("the X on the ride under way says the player is off it", function()
+        StandAt(0.9, 0.5)
+        ns.Route_Add(At(0.2, 0.5, 1))
+        StandAt(0.15, 0.5, 1)
+        FireEvent("PLAYER_ENTERING_WORLD")
+        ns.Panel_Show()
+        local x = ns.Panel_Frame().leaveRide
+        assert.is_true(x:IsShown())
+        x:Click()
+        assert.are.same({ "walk" }, kinds(ns.Route().legs))
+        assert.is_false(x:IsShown())
+    end)
+
     it("walking off the pier is not boarding: the arrow points back to it", function()
         StandAt(0.95, 0.5)
         ns.Route_Add(At(0.2, 0.5, 1))

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: off a zeppelin or a boat before its end (jumped off), the route stayed on "Take the zeppelin..." for
+  minutes. Ten seconds without moving like a ride and Navegao takes you off it and plans from where you are; the X
+  on the ride's leg ("Not on it any more") does it at once.
 - Fixed: back home by the hearthstone (or off a boat or a zeppelin), the route stayed on that leg and never went
   on: the plan from there was started again every half second, and since it now runs in the background it never
   got to the end. It is started once.

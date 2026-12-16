@@ -99,6 +99,8 @@ end
 local atDock      -- the dock (its key) the player was last by, with a ride ahead from it
 local boarded     -- { dock = key, at = when } once aboard
 local lastSpot, lastSpotAt, lastRideFast
+local leftRide    -- the dock (its key) of a ride the player got off before its end: not boarded again from afar
+local STILL = 10  -- aboard, this long without moving as fast as a ride: the player got off it
 
 local function spotKey(p)
     return p and ("%d:%d:%d"):format(p.c, math.floor(p.x), math.floor(p.y))
@@ -111,6 +113,21 @@ function ns.Route_Aboard()
     local d = ns.Distance(here, leg.to)
     if d and d < RIDE_ARRIVE_YARDS then return false end
     return GetTime() - boarded.at < leg.seconds * 2 + 120
+end
+
+-- Off the ride before its end (jumped off, or never on it): the rest planned from here. By the X on the leg, or
+-- by itself when the player stops moving like a ride. Returns whether there was a ride under way.
+function ns.Route_LeaveRide()
+    local _, leg = ns.Route_RideLeg()
+    if not (leg and boarded) then return false end
+    leftRide, boarded, atDock = spotKey(leg.from), nil, nil
+    ns.Route_Replan()
+    return true
+end
+
+-- Whether the player is aboard but stopped moving like a ride a while ago (STILL): off it.
+local function offTheRide(now)
+    return boarded and now - boarded.at > STILL and not (lastRideFast and now - lastRideFast < STILL)
 end
 
 -- Watched every tick: the player's speed over the ground (from where they were), and whether they just boarded.
@@ -126,9 +143,10 @@ local function watchBoarding(here)
     local fromDock = ns.Distance(here, leg.from)
     local crossed = leg.from.c ~= leg.to.c and here.c == leg.to.c -- (the loading screen is behind)
     if fromDock and fromDock < RIDE_BOARD_YARDS then
-        atDock = key
+        atDock, leftRide = key, nil
         return
     end
+    if key == leftRide then return end
     local left = atDock == key and fromDock
         and ((lastRideFast and now - lastRideFast < FAST_LATELY) or not ns.IsLand(here.c, here.x, here.y))
     if not (left or crossed) then return end
@@ -416,6 +434,10 @@ function ns.Route_Tick()
         end
     elseif ns.IsRide(leg) then
         -- aboard, the player crosses the sea: no plan from there until the ride ends (or it plainly never happened)
+        if ns.Route_Aboard() and offTheRide(GetTime()) then
+            ns.Route_LeaveRide()
+            return
+        end
         -- (once: a replan runs in slices, and starting it again at every tick would never let it end)
         local d = ns.Distance(here, leg.to)
         if not leg.ended and ((d and d < RIDE_ARRIVE_YARDS) or GetTime() - lastPlan > leg.seconds * 2 + 120) then
