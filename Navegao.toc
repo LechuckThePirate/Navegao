@@ -35,6 +35,7 @@ Modules\UI\Panel.lua
 Modules\UI\MapOverlay.lua
 Modules\UI\QuestieBridge.lua
 Modules\UI\CompletaoBridge.lua
+Modules\UI\OpenMapBridge.lua
 Modules\UI\Layers.lua
 Modules\UI\Options.lua
 Modules\UI\MinimapButton.lua
