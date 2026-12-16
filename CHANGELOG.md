@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Fixed: zoomed out, the legs after the one under way could hardly be seen (faint and dashed both); they are now
   less faint, the dashes telling them apart.
