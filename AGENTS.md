@@ -43,6 +43,10 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
 - `Modules/UI/CompletaoBridge.lua` a click on a quest's pin (`pin.questID`: the log's quests, the objectives) opens it
   in Completao through its public `CompletaoAPI` (`HasQuest`, `ShowQuest`); a press that drags the map opens nothing.
+- `Modules/UI/OpenMapBridge.lua` OpenMap (optional seamless world map) through its public `OpenMapAPI` (major 1, its
+  repository's docs/api.md): under its stitched view the route is placed by world position (`CanvasFromWorldPos`, above
+  `ArtTopLevel`), Alt-click asks `CursorPosition`/`MapAt`, and a menu/tray switch (`RegisterMenuToggle`) shows or
+  hides the route (option `mapRoute`), right-click the window. Nothing copied from it.
 - `Modules/UI/Shots.lua` `/navegao shots`: the CurseForge page's screenshots, taken by itself scene by scene (the
   player's own route), each scene's part of the screen noted in `NavegaoDB.shots`; after a `/reload`,
   `node tools/shots.mjs` crops them into `images/screencaps/` (ffmpeg).

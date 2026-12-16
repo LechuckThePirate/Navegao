@@ -22,6 +22,11 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Distance units: %s"] = "Unidades de distancia: %s",
     ["Automatic: meters, except on US realms. Click to change."] =
         "Automático: metros, salvo en reinos de EE. UU. Haz clic para cambiarlo.",
+    ["Navegao!! route"] = "Ruta de Navegao!!",
+    ["open Navegao!!'s window"] = "abrir la ventana de Navegao!!",
+    ["Route on the world map"] = "Ruta en el mapa del mundo",
+    ["Draw the route and its stops on the game's world map (OpenMap's too)."] =
+        "Dibuja la ruta y sus paradas en el mapa del mundo del juego (también en el de OpenMap).",
     ["Planning the route..."] = "Planificando la ruta...",
     ["No way found to the next stop."] = "No hay forma de llegar a la siguiente parada.",
     ["On foot"] = "A pie",

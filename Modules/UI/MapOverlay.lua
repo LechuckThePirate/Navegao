@@ -33,9 +33,17 @@ local function ensure()
     return overlay
 end
 
--- Where a point falls on the map shown, in the canvas' units; nil when it isn't on that map's continent.
+-- Where a point falls on the map shown, in the canvas' units; nil when it isn't on that map's continent. Under
+-- OpenMap's stitched view, by world position (the view shows past the map underneath: outside 0-1 is kept).
+local stitched = false
 local function place(p, map, w, h)
-    local _, x, y = ns.MapFromPoint(p, map)
+    local x, y
+    if stitched then
+        x, y = ns.OpenMap_CanvasPos(p)
+    else
+        local _
+        _, x, y = ns.MapFromPoint(p, map)
+    end
     if not x then return nil end
     return x * w, y * h
 end
@@ -73,6 +81,15 @@ function ns.Map_Refresh()
     local map = shownMap()
     local w, h = overlay:GetParent():GetWidth(), overlay:GetParent():GetHeight() -- the canvas's own size
     local route, stops = ns.Route(), ns.Route_Stops()
+    stitched = ns.OpenMap_Stitched()
+    -- switched off (the options, or OpenMap's tray): nothing drawn
+    if not ns.Option("mapRoute", true) then route, stops = nil, {} end
+    -- the dashes are cut to what can be seen: the canvas, or round it under OpenMap's view
+    local minX, minY, maxX, maxY = 0, 0, w, h
+    if stitched then minX, minY, maxX, maxY = -w, -h, 2 * w, 2 * h end
+    -- above OpenMap's art, which would hide it otherwise
+    local artTop = stitched and ns.OpenMap_ArtTop()
+    if artTop and overlay:GetFrameLevel() <= artTop then overlay:SetFrameLevel(artTop + 1) end
     local thickness = math.max(2, w / 350)
     local n, dim, phase = 0, false, 0
     local function piece(x1, y1, x2, y2, kind)
@@ -87,20 +104,20 @@ function ns.Map_Refresh()
     end
     -- the leg under way solid; the others faint and dashed (dashes a few times as long as the line is thick)
     local function segment(a, b, kind)
-        if not (map and a and b) then return end
+        if not ((map or stitched) and a and b) then return end
         local x1, y1 = place(a, map, w, h)
         local x2, y2 = place(b, map, w, h)
         if not (x1 and x2) then return end
         if not dim then return piece(x1, y1, x2, y2, kind) end
         local pieces = {}
-        phase = ns.Dashes(pieces, x1, y1, x2, y2, thickness * 3, thickness * 2.5, phase, 0, 0, w, h)
+        phase = ns.Dashes(pieces, x1, y1, x2, y2, thickness * 3, thickness * 2.5, phase, minX, minY, maxX, maxY)
         for _, p in ipairs(pieces) do piece(p[1], p[2], p[3], p[4], kind) end
     end
     local at = ns.PlayerPoint()
     -- in the air: straight from the player to where the flight lands (the walk to its master, if still there, is over)
     local flightIndex = ns.Route_InFlight() and ns.Route_FlightLeg() or nil
     -- the leg under way bright (in the air, the flight), the rest faint
-    local bright = flightIndex and route.legs[flightIndex] or ns.Route_CurrentLeg()
+    local bright = flightIndex and route and route.legs[flightIndex] or ns.Route_CurrentLeg()
     for i, leg in ipairs(route and route.legs or {}) do
         if not (flightIndex and i < flightIndex) then -- (what comes before the flight in the air is done)
             dim, phase = leg ~= bright, 0
@@ -125,7 +142,7 @@ function ns.Map_Refresh()
     local shown = 0
     for i, stop in ipairs(stops) do
         local x, y
-        if map then x, y = place(stop, map, w, h) end
+        if map or stitched then x, y = place(stop, map, w, h) end
         if x then
             shown = shown + 1
             local m = mark(shown)
@@ -142,9 +159,13 @@ end
 -- Alt-click on the map: a stop there, named after the map and the spot.
 function ns.Map_Clicked(button)
     if button ~= "LeftButton" or not (IsAltKeyDown and IsAltKeyDown()) then return false end
-    local map = shownMap()
-    if not (map and WorldMapFrame.GetNormalizedCursorPosition) then return false end
-    local x, y = WorldMapFrame:GetNormalizedCursorPosition()
+    -- under OpenMap's stitched view the map underneath is only the zone in the middle: it says what is under the cursor
+    local map, x, y = ns.OpenMap_CursorMapPos()
+    if not map then
+        map = shownMap()
+        if not (map and WorldMapFrame.GetNormalizedCursorPosition) then return false end
+        x, y = WorldMapFrame:GetNormalizedCursorPosition()
+    end
     if not (x and y) or x < 0 or x > 1 or y < 0 or y > 1 then return false end
     local info = C_Map.GetMapInfo(map)
     local title = ("%s (%.0f, %.0f)"):format(info and info.name or L["Map"], x * 100, y * 100)
