@@ -23,7 +23,7 @@ local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep wat
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 -- the legs other than the one under way are drawn this much fainter (and thinner)
-local ROUTE_DIM = 0.35
+local ROUTE_DIM = 0.6 -- (dashed besides: fainter, they could hardly be seen zoomed out)
 local SPINNER_DELAY, SPINNER_SPEED = 0.25, 5 -- seconds a replan goes on before it shows; radians a second
 local ROUTE_DASH, ROUTE_GAP = 7, 6 -- and dashed: pixels of each dash and of the gap after it
 local ROUTE_COLORS = { walk = { 1, 0.82, 0, 0.95 }, fly = { 0.43, 0.72, 1, 0.95 }, hearth = { 0.79, 0.55, 1, 0.7 },

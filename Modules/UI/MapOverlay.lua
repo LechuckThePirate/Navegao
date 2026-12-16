@@ -6,7 +6,7 @@ local L = ns.L
 -- it; whatever falls on another continent than the one shown is left out. Alt-click on the map adds a stop there.
 
 -- the legs other than the one under way are drawn this much fainter (and thinner)
-local ROUTE_DIM = 0.35
+local ROUTE_DIM = 0.6 -- (dashed besides: fainter, they could hardly be seen zoomed out)
 local COLORS = { walk = { 1, 0.82, 0, 0.9 }, fly = { 0.43, 0.72, 1, 0.9 }, hearth = { 0.79, 0.55, 1, 0.6 },
     boat = { 0.2, 0.9, 0.8, 0.9 }, zeppelin = { 1, 0.55, 0.2, 0.9 } }
 
