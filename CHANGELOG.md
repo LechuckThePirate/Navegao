@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: a route of many stops handed over by another addon (Completao!!'s quest route) no longer freezes the
+  game for seconds: it is planned once, in the background, instead of once a stop ("Planning the route..." until then).
+  New in the API: `NavegaoAPI.NavigateThrough(stops)`.
 - Fixed: after landing (Rog'mar), the route could stay on "Go to Rog'mar" at 0 yards and never go on: two walks
   in a row through the flight master where you stood. Two walks in a row are now one.
 - Fixed: reaching a stop froze the game for up to a second while the rest was planned again. The legs to the next

@@ -263,6 +263,24 @@ function ns.Route_Move(i, delta)
     ns.Route_Replan()
 end
 
+-- Forgets the route and goes through these points, in order: planned once, in slices (a stop added at a time
+-- would plan the whole route again for each, all at once: seconds of stall for a dozen stops). Until the plan is
+-- done the route has the stops and no legs yet. Returns how many points went in.
+function ns.Route_SetAll(points)
+    local stops = {}
+    for _, p in ipairs(points or {}) do
+        if p and p.c and p.x and p.y then stops[#stops + 1] = copyPoint(p) end
+    end
+    if #stops == 0 then return 0 end
+    ns.char.stops = stops
+    route = { legs = {}, seconds = 0, planning = true }
+    notify()
+    ns.Work_Cancel()
+    replanInSlices()
+    added(stops[1])
+    return #stops
+end
+
 function ns.Route_Clear()
     ns.char.stops = {}
     ns.Route_Replan()
@@ -279,6 +297,7 @@ function ns.Route_Instruction(leg)
     leg = leg or ns.Route_CurrentLeg()
     if not leg then
         if route and route.failed then return L["No way found to the next stop."] end
+        if route and route.planning then return L["Planning the route..."] end
         return ""
     end
     if leg.kind == "fly" then return L["Fly to %s"]:format(ns.TaxiName(leg.toNode)) end
