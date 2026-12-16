@@ -224,6 +224,26 @@ describe("Route", function()
         assert.near(500 / 7, ns.Route_SecondsLeft(), 1e-6)
     end)
 
+    it("home by the hearthstone, goes on to the next leg even when the plan takes many frames", function()
+        WowMock.bind = "Inn"
+        StandAt(0.85, 0.85)
+        FireEvent("CHAT_MSG_SYSTEM", "")
+        StandAt(0.1, 0.1)
+        ns.Route_Add(stop(0.9, 0.9, "Goal"))
+        assert.are.equal("hearth", ns.Route().legs[1].kind)
+        WowMock.time, WowMock.hearthCooldown = 100, { 95, 3600 }
+        StandAt(0.85, 0.851) -- home
+        -- a plan that takes longer than a tick: started once, not again at every tick (which would never let it end)
+        local starts, start = 0, ns.Work_Start
+        ns.Work_Start = function() starts = starts + 1 end
+        for _ = 1, 10 do Elapse(0.5) end
+        ns.Work_Start = start
+        assert.are.equal(1, starts)
+        ns.Work_Cancel()
+        ns.Route_Replan()
+        assert.are.equal("walk", ns.Route().legs[1].kind)
+    end)
+
     it("keeps the last legs inside an instance, where the game tells no position", function()
         ns.Route_Add(stop(0.3, 0.3, "A"))
         WowMock.pos = nil

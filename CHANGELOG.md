@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: back home by the hearthstone (or off a boat or a zeppelin), the route stayed on that leg and never went
+  on: the plan from there was started again every half second, and since it now runs in the background it never
+  got to the end. It is started once.
 - Fixed: after using the hearthstone, the route could still say "Use your hearthstone" once home: the plan made
   right after the loading screen, when the game tells no cooldown yet, used it again. A hearthstone just used, or
   one that would take you where you already are, is no longer part of the route.
