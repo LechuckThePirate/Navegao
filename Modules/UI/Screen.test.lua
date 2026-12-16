@@ -383,7 +383,7 @@ describe("Screen", function()
                     assert.are.equal(4, l._set.SetThickness[1])
                     solid = solid + 1
                 else
-                    assert.near(0.95 * 0.35, alpha, 1e-9)
+                    assert.near(0.95 * 0.6, alpha, 1e-9)
                     assert.are.equal(3, l._set.SetThickness[1])
                     dashes = dashes + 1
                 end
@@ -400,7 +400,7 @@ describe("Screen", function()
         solid, dashes, first = drawn()
         assert.are.equal(1, solid)
         assert.is_true(dashes > 5)
-        assert.near(0.95 * 0.35, first, 1e-9) -- the walk north is the faint one now
+        assert.near(0.95 * 0.6, first, 1e-9) -- the walk north is the faint one now
         s.controls.center:Click() -- following again: the leg under way
         _, _, first = drawn()
         assert.are.equal(0.95, first)

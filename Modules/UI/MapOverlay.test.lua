@@ -49,7 +49,7 @@ describe("MapOverlay", function()
         local period = thick * 5.5
         assert.are.equal(math.ceil(300 / period), #lines - 1) -- dashes along the walk west
         for i = 2, #lines do
-            assert.near(0.9 * 0.35, lines[i]._set.SetColorTexture[4], 1e-9)
+            assert.near(0.9 * 0.6, lines[i]._set.SetColorTexture[4], 1e-9)
             local a, b = lines[i]._set.SetStartPoint, lines[i]._set.SetEndPoint
             assert.is_true(math.abs(b[3] - a[3]) <= thick * 3 + 1e-9)
         end

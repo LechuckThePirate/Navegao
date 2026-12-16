@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: zoomed out, the legs after the one under way could hardly be seen (faint and dashed both); they are now
+  less faint, the dashes telling them apart.
 - New: works with OpenMap. On its seamless map the route and the stops are drawn whole at any zoom (not just on
   the zone in the middle), Alt-click adds a stop wherever you click, and Navegao!! has a button in OpenMap's menu and
   tray: a click shows or hides the route on the map, a right-click opens Navegao!!'s window.
