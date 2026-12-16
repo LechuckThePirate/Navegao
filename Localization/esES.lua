@@ -78,6 +78,8 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Move down"] = "Bajar",
     ["Clear the search"] = "Borrar la búsqueda",
     ["See the whole route"] = "Ver todo el recorrido",
+    ["Click to see this leg on the map"] = "Clic para ver este tramo en el mapa",
+    ["Stops %d-%d of %d (mouse wheel)"] = "Paradas %d-%d de %d (rueda del ratón)",
     ["North up"] = "Norte arriba",
     ["Heading up"] = "Rumbo arriba",
     ["Turns again once centered on you."] = "Vuelve a girar al centrarte.",

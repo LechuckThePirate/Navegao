@@ -6,8 +6,22 @@ local L = ns.L
 -- shows; the map above takes the rest of the window.
 
 local LINE_H, MAX_LEGS = 16, 8
+-- The stops show STOP_ROWS at a time; the mouse wheel over them scrolls the rest (stopsFrom: the first one shown).
+local STOP_ROWS, STOP_H = 3, 22
 local section
 local legLines, stopRows = {}, {}
+local stopsFrom = 1
+
+-- Makes the stop `index` one of those shown (after a move, the stop moved stays in sight).
+local function showStop(index)
+    if index < stopsFrom then stopsFrom = index end
+    if index > stopsFrom + STOP_ROWS - 1 then stopsFrom = index - STOP_ROWS + 1 end
+end
+
+local function scrollStops(delta)
+    stopsFrom = stopsFrom - delta
+    ns.Panel_Refresh()
+end
 
 local KIND_COLOR = { walk = "ffd100", fly = "6fb7ff", hearth = "c98cff", boat = "33e6cc", zeppelin = "ff8c33" }
 local KIND_NAME = { walk = L["On foot"], fly = L["Flight"], hearth = L["Hearthstone"], boat = L["Boat"],
@@ -53,15 +67,34 @@ function ns.Panel_Attach(parent)
     section.overview = ns.IconButton(section, 22, ICONS.overview, L["See the whole route"],
         function() ns.Screen_FitRoute() end)
     section.overview:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
+    section.stopsInfo = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    section.stopsInfo:SetPoint("LEFT", section.overview, "RIGHT", 8, 0)
+    section.stopsInfo:SetPoint("RIGHT", section, "RIGHT", -8, 0)
+    section.stopsInfo:SetJustifyH("RIGHT")
     return section
 end
 
+-- Each leg is a line that can be clicked: the map shows just that leg (the "... and more" line, the whole route).
 local function legLine(i)
     local line = legLines[i]
     if not line then
-        line = section:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        line:SetJustifyH("LEFT")
-        line:SetWordWrap(false)
+        line = CreateFrame("Button", nil, section)
+        line:SetHeight(LINE_H)
+        line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        line.text:SetAllPoints()
+        line.text:SetJustifyH("LEFT")
+        line.text:SetWordWrap(false)
+        line.light = line:CreateTexture(nil, "HIGHLIGHT")
+        line.light:SetAllPoints()
+        line.light:SetColorTexture(0.37, 0.83, 0.94, 0.15)
+        line:SetScript("OnClick", function(self) ns.Screen_FitRoute(self.legIndex) end)
+        line:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.legIndex and L["Click to see this leg on the map"] or L["See the whole route"])
+            GameTooltip:Show()
+        end)
+        line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        function line:SetText(s) self.text:SetText(s) end
         legLines[i] = line
     end
     return line
@@ -72,6 +105,8 @@ local function stopRow(i)
     if row then return row end
     row = CreateFrame("Frame", nil, section)
     row:SetHeight(20)
+    row:EnableMouseWheel(true)
+    row:SetScript("OnMouseWheel", function(_, delta) scrollStops(delta) end)
     row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.text:SetPoint("LEFT", 0, 0)
     row.text:SetPoint("RIGHT", -76, 0)
@@ -79,9 +114,15 @@ local function stopRow(i)
     row.text:SetWordWrap(false)
     row.remove = ns.IconButton(row, 18, ICONS.remove, L["Remove this stop"], function() ns.Route_Remove(row.index) end)
     row.remove:SetPoint("RIGHT", 0, 0)
-    row.down = ns.IconButton(row, 18, ICONS.down, L["Move down"], function() ns.Route_Move(row.index, 1) end)
+    row.down = ns.IconButton(row, 18, ICONS.down, L["Move down"], function()
+        showStop(row.index + 1)
+        ns.Route_Move(row.index, 1)
+    end)
     row.down:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
-    row.up = ns.IconButton(row, 18, ICONS.up, L["Move up"], function() ns.Route_Move(row.index, -1) end)
+    row.up = ns.IconButton(row, 18, ICONS.up, L["Move up"], function()
+        showStop(row.index - 1)
+        ns.Route_Move(row.index, -1)
+    end)
     row.up:SetPoint("RIGHT", row.down, "LEFT", -3, 0)
     stopRows[i] = row
     return row
@@ -116,6 +157,7 @@ function ns.Panel_Refresh()
         if leg then
             line:SetText(("|cff%s%s|r  %s  |cff999999%s|r"):format(KIND_COLOR[leg.kind], KIND_NAME[leg.kind],
                 ns.Route_Instruction(leg), ns.FormatTime(leg.seconds)))
+            line.legIndex = i
             across(line, y)
             line:Show()
             y = y - LINE_H
@@ -123,12 +165,18 @@ function ns.Panel_Refresh()
             line:Hide()
         end
     end
-    if #legs > MAX_LEGS then legLine(MAX_LEGS):SetText(L["... and %d more"]:format(#legs - MAX_LEGS + 1)) end
+    if #legs > MAX_LEGS then
+        local more = legLine(MAX_LEGS)
+        more:SetText(L["... and %d more"]:format(#legs - MAX_LEGS + 1))
+        more.legIndex = nil
+    end
     if #legs > 0 then y = y - 4 end
 
-    for i = 1, math.max(#stops, #stopRows) do
-        local stop = stops[i]
-        local row = stopRow(i)
+    stopsFrom = math.max(1, math.min(stopsFrom, #stops - STOP_ROWS + 1))
+    for slot = 1, math.max(STOP_ROWS, #stopRows) do
+        local i = stopsFrom + slot - 1
+        local stop = slot <= STOP_ROWS and stops[i]
+        local row = stopRow(slot)
         if stop then
             row.index = i
             row.text:SetText(("%d. %s"):format(i, stop.title or L["stop"]))
@@ -138,11 +186,16 @@ function ns.Panel_Refresh()
             row:SetPoint("TOPLEFT", section, "TOPLEFT", 8, y)
             row:SetPoint("RIGHT", section, "RIGHT", -8, 0)
             row:Show()
-            y = y - 22
+            y = y - STOP_H
         else
             row:Hide()
         end
     end
+    -- more stops than rows: which ones are shown, and that the wheel shows the rest
+    local scrolls = #stops > STOP_ROWS
+    section.stopsInfo:SetText(scrolls and L["Stops %d-%d of %d (mouse wheel)"]:format(stopsFrom,
+        stopsFrom + STOP_ROWS - 1, #stops) or "")
+    section.stopsInfo:SetShown(scrolls)
 
     local hint
     local here = ns.PlayerPoint()

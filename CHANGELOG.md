@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New: a click on a leg under the map ("On foot  Go to...", "Flight  Fly to...") zooms the map to just that leg; the
+  crosshair goes back to following you.
+- Changed: the list of stops under the route shows three at a time; the mouse wheel over it scrolls the rest, and a
+  stop you move up or down stays in sight.
+
 ## 0.1.0-beta
 
 - New: with Completao!! installed, a click on a quest's pin on Navegao's map (a quest in your log, or one of its

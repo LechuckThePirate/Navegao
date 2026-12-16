@@ -140,6 +140,28 @@ describe("Screen", function()
         assert.is_true(s.controls.center:IsEnabled())
     end)
 
+    it("a click on a leg under the map fits just that leg in the map", function()
+        ns.Route_Add(At(0.5, 0.1)) -- 800 yards north
+        ns.Route_Add(At(0.1, 0.1)) -- then 800 west
+        local s = open()
+        local second = WowMock.Find(function(f) return f.legIndex == 2 and f:IsShown() end)
+        assert.is_not_nil(second)
+        second:Click()
+        local view = ns.Screen_View()
+        assert.is_false(ns.Screen_IsFollowing())
+        assert.near((400 - 80) / (800 * 1.2), view.scale, 1e-6)
+        assert.near(At(0.3, 0.1).x, view.x, 1e-6) -- the middle of that leg only, not the player's
+        assert.near(At(0.3, 0.1).y, view.y, 1e-6)
+        assert.is_true(s.controls.center:IsEnabled())
+    end)
+
+    it("a leg of a few steps is still shown with some ground round it", function()
+        ns.Route_Add(At(0.5, 0.49)) -- 20 yards
+        open()
+        WowMock.Find(function(f) return f.legIndex == 1 and f:IsShown() end):Click()
+        assert.is_true(ns.Screen_View().scale <= (400 - 80) / (250 * 1.2) + 1e-9)
+    end)
+
     it("dragging stops following; Center follows again", function()
         local s = open()
         WowMock.cursor = { 100, 100 }

@@ -700,10 +700,17 @@ end
 -- fitted in the map with a margin, north up. It stops following the player (the crosshair brings that back).
 -- The margin keeps it clear of the map's buttons: a column of them down each side (FIT_SIDE pixels) and room top
 -- and bottom (FIT_ENDS), then a fifth more round the route.
-local FIT_SIDE, FIT_ENDS, FIT_MARGIN = 40, 24, 1.2
-function ns.Screen_FitRoute()
+-- `legIndex`: only that leg (a click on it under the map), shown at least LEG_MIN_SPAN yards across, so a leg of a
+-- few steps (from a landing to the flight master beside it) doesn't zoom in on nothing.
+local FIT_SIDE, FIT_ENDS, FIT_MARGIN, LEG_MIN_SPAN = 40, 24, 1.2, 250
+function ns.Screen_FitRoute(legIndex)
     if not (screen and screen:IsShown() and view) then return false end
     local route = ns.Route()
+    local legs = route and route.legs or {}
+    if legIndex then
+        if not legs[legIndex] then return false end
+        legs = { legs[legIndex] }
+    end
     local x1, x2, y1, y2
     local function add(p)
         if not p then return end
@@ -712,8 +719,13 @@ function ns.Screen_FitRoute()
         x1, x2 = math.min(x1 or ax, ax), math.max(x2 or ax, ax)
         y1, y2 = math.min(y1 or ay, ay), math.max(y2 or ay, ay)
     end
-    add(ns.PlayerPoint())
-    for _, leg in ipairs(route and route.legs or {}) do
+    -- where the route (or the leg) starts: a leg's own `from` is only there when it isn't the previous leg's end
+    if not legIndex or legIndex == 1 then
+        add(ns.PlayerPoint())
+    else
+        add(route.legs[legIndex - 1].to)
+    end
+    for _, leg in ipairs(legs) do
         if leg.kind == "fly" then
             for _, p in ipairs(ns.FlightLine(leg)) do add(p) end
         else
@@ -722,10 +734,13 @@ function ns.Screen_FitRoute()
         end
         add(leg.to)
     end
-    for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    if not legIndex then
+        for _, stop in ipairs(ns.Route_Stops()) do add(stop) end
+    end
     if not x1 then return false end
     local w, h = size()
-    local across, down = math.max(y2 - y1, 1) * FIT_MARGIN, math.max(x2 - x1, 1) * FIT_MARGIN -- (east-west, north-south)
+    local least = legIndex and LEG_MIN_SPAN or 1
+    local across, down = math.max(y2 - y1, least) * FIT_MARGIN, math.max(x2 - x1, least) * FIT_MARGIN -- (east-west, north-south)
     follow, gliding, smartAt = false, nil, nil
     view.angle = 0
     setScale(math.min(math.max(w - 2 * FIT_SIDE, 40) / across, math.max(h - 2 * FIT_ENDS, 40) / down))
