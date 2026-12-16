@@ -4,6 +4,8 @@
 
 - New: a click on a leg under the map ("On foot  Go to...", "Flight  Fly to...") zooms the map to just that leg; the
   crosshair goes back to following you.
+- Changed: every leg of the route is listed under the map (no more "... and 19 more"): six at a time, the mouse
+  wheel over them scrolls the rest.
 - Changed: the list of stops under the route shows three at a time; the mouse wheel over it scrolls the rest, and a
   stop you move up or down stays in sight.
 

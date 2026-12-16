@@ -5,12 +5,13 @@ local L = ns.L
 -- legs, and the stops in order, each with buttons to move it up or down or take it out. Its height follows what it
 -- shows; the map above takes the rest of the window.
 
-local LINE_H, MAX_LEGS = 16, 8
--- The stops show STOP_ROWS at a time; the mouse wheel over them scrolls the rest (stopsFrom: the first one shown).
+-- The legs show LEG_ROWS at a time and the stops STOP_ROWS; the mouse wheel over either list scrolls the rest
+-- (legsFrom, stopsFrom: the first one shown).
+local LINE_H, LEG_ROWS = 16, 6
 local STOP_ROWS, STOP_H = 3, 22
 local section
 local legLines, stopRows = {}, {}
-local stopsFrom = 1
+local legsFrom, stopsFrom = 1, 1
 
 -- Makes the stop `index` one of those shown (after a move, the stop moved stays in sight).
 local function showStop(index)
@@ -20,6 +21,11 @@ end
 
 local function scrollStops(delta)
     stopsFrom = stopsFrom - delta
+    ns.Panel_Refresh()
+end
+
+local function scrollLegs(delta)
+    legsFrom = legsFrom - delta
     ns.Panel_Refresh()
 end
 
@@ -67,6 +73,8 @@ function ns.Panel_Attach(parent)
     section.overview = ns.IconButton(section, 22, ICONS.overview, L["See the whole route"],
         function() ns.Screen_FitRoute() end)
     section.overview:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
+    section.legsInfo = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    section.legsInfo:SetJustifyH("RIGHT")
     section.stopsInfo = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     section.stopsInfo:SetPoint("LEFT", section.overview, "RIGHT", 8, 0)
     section.stopsInfo:SetPoint("RIGHT", section, "RIGHT", -8, 0)
@@ -74,7 +82,7 @@ function ns.Panel_Attach(parent)
     return section
 end
 
--- Each leg is a line that can be clicked: the map shows just that leg (the "... and more" line, the whole route).
+-- Each leg is a line that can be clicked: the map shows just that leg.
 local function legLine(i)
     local line = legLines[i]
     if not line then
@@ -88,9 +96,11 @@ local function legLine(i)
         line.light:SetAllPoints()
         line.light:SetColorTexture(0.37, 0.83, 0.94, 0.15)
         line:SetScript("OnClick", function(self) ns.Screen_FitRoute(self.legIndex) end)
+        line:EnableMouseWheel(true)
+        line:SetScript("OnMouseWheel", function(_, delta) scrollLegs(delta) end)
         line:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.legIndex and L["Click to see this leg on the map"] or L["See the whole route"])
+            GameTooltip:SetText(L["Click to see this leg on the map"])
             GameTooltip:Show()
         end)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -152,8 +162,10 @@ function ns.Panel_Refresh()
     if section.eta:GetText() ~= "" then y = y - 16 end
 
     local legs = route and route.legs or {}
-    for i = 1, MAX_LEGS do
-        local line, leg = legLine(i), legs[i]
+    legsFrom = math.max(1, math.min(legsFrom, #legs - LEG_ROWS + 1))
+    for slot = 1, LEG_ROWS do
+        local i = legsFrom + slot - 1
+        local line, leg = legLine(slot), legs[i]
         if leg then
             line:SetText(("|cff%s%s|r  %s  |cff999999%s|r"):format(KIND_COLOR[leg.kind], KIND_NAME[leg.kind],
                 ns.Route_Instruction(leg), ns.FormatTime(leg.seconds)))
@@ -165,11 +177,13 @@ function ns.Panel_Refresh()
             line:Hide()
         end
     end
-    if #legs > MAX_LEGS then
-        local more = legLine(MAX_LEGS)
-        more:SetText(L["... and %d more"]:format(#legs - MAX_LEGS + 1))
-        more.legIndex = nil
-    end
+    -- more legs than lines: which ones are shown, and that the wheel shows the rest
+    local legsScroll = #legs > LEG_ROWS
+    across(section.legsInfo, y)
+    section.legsInfo:SetText(legsScroll and L["Legs %d-%d of %d (mouse wheel)"]:format(legsFrom,
+        legsFrom + LEG_ROWS - 1, #legs) or "")
+    section.legsInfo:SetShown(legsScroll)
+    if legsScroll then y = y - LINE_H end
     if #legs > 0 then y = y - 4 end
 
     stopsFrom = math.max(1, math.min(stopsFrom, #stops - STOP_ROWS + 1))

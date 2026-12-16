@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Spanish (esES and esMX clients).
 ns.AddLocale({ "esES", "esMX" }, {
-    ["... and %d more"] = "... y %d más",
+    ["Legs %d-%d of %d (mouse wheel)"] = "Tramos %d-%d de %d (rueda del ratón)",
     ["About %s to go"] = "Quedan unos %s",
     ["Alt-click the world map to add a stop."] = "Alt+clic en el mapa del mundo para añadir una parada.",
     ["Arrow: %s"] = "Flecha: %s",

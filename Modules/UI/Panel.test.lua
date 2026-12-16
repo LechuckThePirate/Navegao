@@ -63,6 +63,28 @@ describe("Panel", function()
         assert.are.equal("1. S1,2. S3,3. S2", titles())
     end)
 
+    it("shows six legs at a time and the wheel scrolls through all of them", function()
+        for i = 1, 9 do ns.Route_Add(stop(0.05 + 0.1 * (i % 2), 0.1 * i, "S" .. i)) end
+        ns.Panel_Show()
+        local panel = ns.Panel_Frame()
+        local legs = #ns.Route().legs
+        assert.is_true(legs > 6)
+        local function shownLegs()
+            local out = {}
+            for _, l in ipairs(WowMock.FindAll(function(f) return f.legIndex and f:IsShown() end)) do out[#out + 1] = l.legIndex end
+            table.sort(out)
+            return out
+        end
+        assert.are.same({ 1, 2, 3, 4, 5, 6 }, shownLegs())
+        assert.are.equal(("Legs 1-6 of %d (mouse wheel)"):format(legs), panel.legsInfo._text)
+        local line = WowMock.Find(function(f) return f.legIndex == 1 end)
+        for _ = 1, 50 do line._scripts.OnMouseWheel(line, -1) end
+        assert.are.equal(legs, shownLegs()[6])
+        -- the line shown now fits its own leg
+        local last = WowMock.Find(function(f) return f.legIndex == legs and f:IsShown() end)
+        assert.is_not_nil(last)
+    end)
+
     it("with three stops or fewer there is nothing to scroll", function()
         ns.Route_Add(stop(0.5, 0.2, "North"))
         ns.Panel_Show()
