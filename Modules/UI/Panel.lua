@@ -116,6 +116,10 @@ function ns.Panel_Attach(parent)
     section.overview = ns.IconButton(section, 22, ICONS.overview, L["See the whole route"],
         function() ns.Screen_FitRoute() end)
     section.overview:SetPoint("LEFT", section.clear, "RIGHT", 6, 0)
+    -- on the ride under way: got off it (or never on it), plan from here
+    section.leaveRide = ns.IconButton(section, 14, ICONS.remove, L["Not on it any more: plan again from here"],
+        function() ns.Route_LeaveRide() end)
+    section.leaveRide:Hide()
     section.legsInfo = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     section.legsInfo:SetJustifyH("RIGHT")
     section.stopsInfo = section:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -213,6 +217,8 @@ function ns.Panel_Refresh()
     if section.eta:GetText() ~= "" then y = y - 16 end
 
     local legs = route and route.legs or {}
+    local rideIndex = ns.Route_Aboard() and ns.Route_RideLeg() or nil
+    section.leaveRide:Hide()
     legsFrom = math.max(1, math.min(legsFrom, #legs - LEG_ROWS + 1))
     section.legsBar:Place(y, LEG_ROWS * LINE_H, legsFrom, LEG_ROWS, #legs)
     for slot = 1, LEG_ROWS do
@@ -224,6 +230,11 @@ function ns.Panel_Refresh()
             line.legIndex = i
             across(line, y)
             line:Show()
+            if i == rideIndex then
+                section.leaveRide:ClearAllPoints()
+                section.leaveRide:SetPoint("RIGHT", line, "RIGHT", 0, 0)
+                section.leaveRide:Show()
+            end
             y = y - LINE_H
         else
             line:Hide()

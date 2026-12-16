@@ -15,6 +15,7 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Go to the flight master: %s"] = "Ve al maestro de vuelo: %s",
     ["Hearthstone"] = "Hogar",
     ["Map"] = "Mapa",
+    ["Not on it any more: plan again from here"] = "Ya no voy en él: recalcular desde aquí",
     ["Planning the route..."] = "Planificando la ruta...",
     ["No way found to the next stop."] = "No hay forma de llegar a la siguiente parada.",
     ["On foot"] = "A pie",
