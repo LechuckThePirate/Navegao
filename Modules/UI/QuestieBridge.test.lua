@@ -166,6 +166,38 @@ describe("QuestieBridge", function()
         assert.are.equal(3, n)
     end)
 
+    it("reads Questie's \"!\": the quests one can take, where, who gives them, on their own layer", function()
+        fakeQuestie()
+        _G.NavegaoQuestieIcon5.data.Type = "available"
+        _G.NavegaoQuestieIcon5.data.QuestData = { name = "Wanted: Hogger", level = 11 }
+        assert.is_true(ns.Questie_GiversAvailable())
+        local list = ns.Questie_Givers()
+        assert.are.equal(1, #list)
+        local g = list[1]
+        assert.are.equal(9, g.questID)
+        assert.are.equal("Wanted: Hogger", g.quest)
+        assert.are.equal("Somebody", g.giver)
+        assert.are.equal("available.blp", g.point.pin.texture)
+        assert.are.equal(9, g.point.pin.questID)
+        assert.matches("[11] Wanted: Hogger", g.point.pin.title, 1, true)
+        assert.are.equal(At(0.4, 0.4).x, g.point.x)
+        local givers, objectives = 0, 0
+        for _, p in ipairs(ns.Layers_Pins(0)) do
+            if p.layer == "givers" then givers = givers + 1 elseif p.layer == "questie" then objectives = objectives + 1 end
+        end
+        assert.are.equal(1, givers)
+        assert.are.equal(3, objectives) -- the "!" is not an objective
+        local found = ns.Search_Find("hogger")
+        assert.are.equal("giver", found[1].kind)
+        assert.are.equal("Somebody", found[1].detail)
+        assert.are.equal(1, #ns.Search_Find("somebody"))
+    end)
+
+    it("without Questie there are no quests to take", function()
+        assert.is_false(ns.Questie_GiversAvailable())
+        assert.are.same({}, ns.Questie_Givers())
+    end)
+
     it("finds each target once, at its spot nearest the player, by its name or its quest's", function()
         fakeQuestie()
         StandAt(0.75, 0.75)

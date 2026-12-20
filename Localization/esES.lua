@@ -71,6 +71,8 @@ ns.AddLocale({ "esES", "esMX" }, {
     ["Quests in your log"] = "Misiones de tu registro",
     ["Click to open the quest in Completao!!"] = "Clic para abrir la misión en Completao!!",
     ["Quest objectives (Questie)"] = "Objetivos de misión (Questie)",
+    ["Quests to take (Questie)"] = "Misiones disponibles (Questie)",
+    ["Quest to take"] = "Misión disponible",
     ["Flight masters"] = "Maestros de vuelo",
     ["not known"] = "sin descubrir",
     ["Points of interest"] = "Puntos de interés",

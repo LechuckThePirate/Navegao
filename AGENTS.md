@@ -41,6 +41,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   `ObjectiveFirst` hints); spawns per AreaID (already Forever's coordinates, 0-100) through
   `Support.Get("ZoneDB").private.areaIdToUiMapId` (Lua source strings, decoded once). Else Questie's own map icons
   (`QuestieLoader:ImportModule("QuestieMap").questIdFrames`). Nothing copied: QuestieDB's licence is unclear.
+  The quests one can take ("givers" layer, `ns.Questie_Givers`) only from Questie's frames whose `data.Type` is
+  `"available"`: Questie has already filtered them by level, faction, class and chains.
 - `Modules/UI/CompletaoBridge.lua` a click on a quest's pin (`pin.questID`: the log's quests, the objectives) opens it
   in Completao through its public `CompletaoAPI` (`HasQuest`, `ShowQuest`); a press that drags the map opens nothing.
 - `Modules/UI/OpenMapBridge.lua` OpenMap (optional seamless world map) through its public `OpenMapAPI` (major 1, its

@@ -87,6 +87,18 @@ ns.LAYERS = {
         end,
     },
     {
+        -- Questie's "!": the quests the player can take (QuestieBridge.lua)
+        key = "givers", label = L["Quests to take (Questie)"],
+        available = function() return ns.Questie_GiversAvailable() end,
+        collect = function(c)
+            local out = {}
+            for _, g in ipairs(ns.Questie_Givers()) do
+                if g.point.c == c then out[#out + 1] = g.point end
+            end
+            return out
+        end,
+    },
+    {
         key = "taxi", label = L["Flight masters"],
         available = function() return C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap ~= nil end,
         collect = function(c)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New: with Questie, the quests you can take (its "!") show on Navegao!!'s map, a layer of their own in "Show"
+  ("Quests to take (Questie)"), and the search finds them by the quest's name or the giver's. Navegao!! shows the
+  ones Questie shows: your level, faction, class and the chains you have done are already taken into account.
+
 ## 0.2.0
 
 - Fixed: zoomed out, the legs after the one under way could hardly be seen (faint and dashed both); they are now
