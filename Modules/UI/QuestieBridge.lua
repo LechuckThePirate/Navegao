@@ -284,6 +284,52 @@ function ns.Questie_Objectives()
     return list
 end
 
+------------------------------------------------------------------------------------------------- quests to take
+
+-- The "!" Questie puts where a quest can be taken (its frames' data.Type "available"): Questie has already worked
+-- out which quests the player can take (level, faction, class, chains done...), so Navegao shows just those.
+local GIVER_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
+
+local function giversFrom(map)
+    local out = {}
+    for questID, names in pairs(map.questIdFrames) do
+        for _, name in pairs(names) do
+            local f = _G[name]
+            local data = f and f.data
+            -- (pooled frames as for the objectives; a dungeon's starter drawn at its entrance is kept too)
+            if data and not f.miniMapIcon and data.Id == questID and data.Type == "available" and f.UiMapID and f.x then
+                local quest = questName(data) or ("#" .. questID)
+                local p = ns.PointFromMap(f.UiMapID, f.x / 100, f.y / 100, quest)
+                if p then
+                    local level = type(data.QuestData) == "table" and tonumber(data.QuestData.level)
+                    local title = level and ("[" .. level .. "] " .. quest) or quest
+                    p.pin = { title = data.Name and (title .. "\n|cffffd100" .. data.Name .. "|r") or title,
+                        texture = Questie.usedIcons[data.Icon] or GIVER_ICON, size = 16 }
+                    p.pin.questID = questID
+                    out[#out + 1] = { point = p, questID = questID, quest = quest, giver = data.Name }
+                end
+            end
+        end
+    end
+    return out
+end
+
+function ns.Questie_GiversAvailable()
+    return questieMap() ~= nil
+end
+
+-- Every spot where a quest can be taken: { point (with .pin), questID, quest = its name, giver = who gives it }.
+-- Kept a second, as the objectives.
+local givers, giversAt
+function ns.Questie_Givers()
+    if givers and GetTime() - giversAt < KEEP_SECONDS then return givers end
+    local map = questieMap()
+    local ok, found = false, nil
+    if map then ok, found = pcall(giversFrom, map) end
+    givers, giversAt = ok and found or {}, GetTime()
+    return givers
+end
+
 -- What each step finds, for /navegao objectives: the source, then a line per quest in the log.
 function ns.Questie_Diagnose()
     local lines = {}
@@ -317,5 +363,5 @@ end
 
 -- Forgets what was worked out (the tests, a QuestieDB loaded late).
 function ns.Questie_Reset()
-    db, areaToMap, spots, last = nil, nil, {}, nil
+    db, areaToMap, spots, last, givers = nil, nil, {}, nil, nil
 end
