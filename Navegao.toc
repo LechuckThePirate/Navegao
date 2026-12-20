@@ -4,7 +4,7 @@
 ## Notes-esES: Un navegador para Azeroth: la ruta más rápida de A a B, con vuelos y piedra de hogar, y varias paradas. Funciona solo o con TomTom y Completao!!.
 ## Notes-esMX: Un navegador para Azeroth: la ruta más rápida de A a B, con vuelos y piedra de hogar, y varias paradas. Funciona solo o con TomTom y Completao!!.
 ## Author: LechuckThePirate
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: NavegaoDB
 ## SavedVariablesPerCharacter: NavegaoCharDB
 ## OptionalDeps: TomTom, Questie, QuestieDB, Completao

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - New: with Questie, the quests you can take (its "!") show on Navegao!!'s map, a layer of their own in "Show"
   ("Quests to take (Questie)"), and the search finds them by the quest's name or the giver's. Navegao!! shows the
