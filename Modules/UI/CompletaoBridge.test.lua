@@ -71,5 +71,33 @@ describe("CompletaoBridge", function()
             WowMock.Fire(f, "OnMouseUp", "LeftButton")
             assert.are.same({}, shown)
         end)
+
+        it("a press on a pin drags the map under it, without the call the game blocks in combat", function()
+            local f = openWithPin()
+            assert.is_nil(f._set.SetPropagateMouseClicks)
+            WowMock.cursor = { 100, 100 }
+            WowMock.Fire(f, "OnMouseDown", "LeftButton")
+            WowMock.cursor = { 140, 100 }
+            Elapse(0.05)
+            assert.is_false(ns.Screen_IsFollowing())
+            local y = ns.Screen_View().y
+            WowMock.Fire(f, "OnMouseUp", "LeftButton")
+            WowMock.cursor = { 180, 100 }
+            Elapse(0.05)
+            assert.are.equal(y, ns.Screen_View().y) -- let go: the map stays
+        end)
+
+        it("the drag ends with the button even if the pin never tells", function()
+            local f = openWithPin()
+            WowMock.cursor = { 100, 100 }
+            WowMock.Fire(f, "OnMouseDown", "LeftButton")
+            WowMock.cursor = { 140, 100 }
+            Elapse(0.05)
+            local y = ns.Screen_View().y
+            WowMock.mouseDown = false
+            WowMock.cursor = { 180, 100 }
+            Elapse(0.05)
+            assert.are.equal(y, ns.Screen_View().y)
+        end)
     end)
 end)

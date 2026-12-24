@@ -387,12 +387,20 @@ local function showPinTooltip(self)
     GameTooltip:Show()
 end
 
+-- What the mouse does on a pin, the map under it does too (drag, Alt-click). Handed over here, not with
+-- SetPropagateMouseClicks: that is protected in combat, and pins are created at any time.
+local function passToMap(script, which)
+    screen.map:GetScript(script)(screen.map, which)
+end
+
 -- A click on a quest's pin (not a drag of the map, which the press starts as well) opens the quest in Completao.
 local CLICK_SLOP = 4 -- pixels the cursor may move between press and release
 local function pinDown(self, which)
     if which == "LeftButton" then self.pressedAt = { GetCursorPosition() } end
+    passToMap("OnMouseDown", which)
 end
 local function pinUp(self, which)
+    passToMap("OnMouseUp", which)
     local at = self.pressedAt
     self.pressedAt = nil
     if which ~= "LeftButton" or not at or not self.questID then return end
@@ -409,7 +417,6 @@ local function pinFrame(i)
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetAllPoints()
     f:EnableMouse(true)
-    if f.SetPropagateMouseClicks then f:SetPropagateMouseClicks(true) end
     f:SetScript("OnEnter", showPinTooltip)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnMouseDown", pinDown)
@@ -980,6 +987,8 @@ local function create()
             spinner.angle = (spinner.angle - dt * SPINNER_SPEED) % (2 * math.pi)
             spinner.spin:SetRotation(spinner.angle)
         end
+        -- (a pin hidden while pressed, dragged out of the map, may never tell of the release)
+        if dragging and not IsMouseButtonDown("LeftButton") then dragging = nil end
         if dragging then
             local cx, cy = GetCursorPosition()
             local s = screen.map:GetEffectiveScale()
