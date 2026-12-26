@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Fixed: "AddOn 'Navegao' tried to call the protected function 'Frame:SetPropagateMouseClicks()'" when a new pin came
   up on Navegao!!'s map during combat.
