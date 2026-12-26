@@ -20,6 +20,7 @@ local function resetState()
     WowMock.onTaxi = false
     WowMock.speed = 0
     WowMock.alt = false
+    WowMock.mouseDown = true        -- IsMouseButtonDown (tests that drag only fire the scripts)
     WowMock.facing = 0
     -- the player's place: world coordinates (x north, y west) and continent; nil inside an instance
     WowMock.pos = { c = 0, x = 0, y = 0 }
@@ -267,6 +268,7 @@ end
 GetPlayerFacing = function() return WowMock.facing end
 GetTime = function() return WowMock.time or 0 end
 IsAltKeyDown = function() return WowMock.alt end
+IsMouseButtonDown = function() return WowMock.mouseDown end
 GetCursorPosition = function() return WowMock.cursor[1], WowMock.cursor[2] end
 GetZoneText = function() return "Zone" end
 GetSubZoneText = function() return "" end

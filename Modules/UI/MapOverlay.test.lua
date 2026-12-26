@@ -7,6 +7,7 @@ describe("MapOverlay", function()
         canvas = WowMock.NewFrame("Frame", nil, WorldMapFrame)
         canvas:SetSize(1000, 1000)
         scroll = WowMock.NewFrame("ScrollFrame", nil, WorldMapFrame)
+        scroll:SetSize(1000, 1000)
         WorldMapFrame.GetCanvas = function() return canvas end
         WorldMapFrame.ScrollContainer = scroll
         WorldMapFrame.GetMapID = function() return 100 end
@@ -45,7 +46,7 @@ describe("MapOverlay", function()
         WorldMapFrame:Show()
         local lines = shownLines()
         assert.are.equal(0.9, lines[1]._set.SetColorTexture[4])
-        local thick = math.max(2, 1000 / 350)
+        local thick = 4
         local period = thick * 5.5
         assert.are.equal(math.ceil(300 / period), #lines - 1) -- dashes along the walk west
         for i = 2, #lines do
@@ -53,6 +54,24 @@ describe("MapOverlay", function()
             local a, b = lines[i]._set.SetStartPoint, lines[i]._set.SetEndPoint
             assert.is_true(math.abs(b[3] - a[3]) <= thick * 3 + 1e-9)
         end
+    end)
+
+    it("keeps its size on the screen when the map is zoomed in, the dashes only round the view", function()
+        canvas.GetEffectiveScale = function() return 8 end -- the view: 125 of the canvas's 1000, at its top left
+        ns.Route_Add(At(0.1, 0.5))
+        ns.Route_Add(At(0.1, 0.1))
+        WorldMapFrame:Show()
+        local lines = shownLines()
+        assert.are.equal(4 / 8, lines[1]._set.SetThickness[1])
+        assert.is_true(#lines > 1)
+        for i = 2, #lines do
+            assert.are.equal(3 / 8, lines[i]._set.SetThickness[1])
+            assert.is_true(-lines[i]._set.SetStartPoint[4] <= 250 + 1e-6)
+        end
+        local mark = WowMock.Find(function(f) return f.num and f:IsShown() end)
+        assert.are.equal(1 / 8, mark:GetScale())
+        assert.near(800, mark._set.SetPoint[4], 1e-6) -- 100 of the canvas, in the mark's own scale
+        assert.near(-4000, mark._set.SetPoint[5], 1e-6)
     end)
 
     it("leaves out what is on another continent", function()

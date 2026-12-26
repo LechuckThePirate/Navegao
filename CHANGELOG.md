@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: "AddOn 'Navegao' tried to call the protected function 'Frame:SetPropagateMouseClicks()'" when a new pin came
+  up on Navegao!!'s map during combat.
+- Fixed: zoomed in on the world map (OpenMap's above all), the route's lines and the stops' marks grew with the map
+  until they covered it. They now keep the same size on the screen at any zoom, and the marks sit right on their stop.
+
 ## 0.3.0
 
 - New: with Questie, the quests you can take (its "!") show on Navegao!!'s map, a layer of their own in "Show"

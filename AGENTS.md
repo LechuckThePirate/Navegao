@@ -125,3 +125,4 @@ Deploy for testing: copy the addon files (no tests, tools) into
 - `GetBindLocation` gives only the home's name: its place is learnt in game.
 - No `GetQuestLogTitle`: the quest log is read with `C_QuestLog.GetNumQuestLogEntries` / `GetInfo` / `IsComplete`
   (only read: writing to `C_QuestLog` taints the game's UI).
+- `SetPropagateMouseClicks` is protected in combat, on the addon's own frames too: a pin hands its clicks to the map.
