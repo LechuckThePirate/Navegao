@@ -11,6 +11,8 @@ function ns.InitSettings()
     NavegaoCharDB.taxiKnown = NavegaoCharDB.taxiKnown or {} -- [nodeID] = true
     NavegaoCharDB.taxiSeen = NavegaoCharDB.taxiSeen or {}   -- [continent] = true: a flight map there was read once
     NavegaoCharDB.stops = NavegaoCharDB.stops or {}         -- the route: { c, x, y, title }, in order
+    -- a home learnt up to 0.3.1 could be anywhere (any system message set it): only those marked sure are kept
+    if NavegaoCharDB.bind and not NavegaoCharDB.bind.sure then NavegaoCharDB.bind = nil end
     NavegaoCharDB.options = NavegaoCharDB.options or {}
     ns.db, ns.char = NavegaoDB, NavegaoCharDB
 end

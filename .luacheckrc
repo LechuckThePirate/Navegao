@@ -24,7 +24,7 @@ globals = {
 -- the game's API and frames it uses
 read_globals = {
     "C_Container", "C_Map", "C_TaxiMap", "C_Timer", "CreateFrame", "CreateVector2D", "Enum", "GetCursorPosition",
-    "GetBindLocation", "GetCurrentRegion", "GetItemCooldown", "GetItemCount", "GetLocale", "GetMouseFoci", "GetMouseFocus", "GetPlayerFacing", "GetSubZoneText", "GetTime",
+    "ERR_DEATHBIND_SUCCESS_S", "GetBindLocation", "GetCurrentRegion", "GetItemCooldown", "GetItemCount", "GetLocale", "GetMouseFoci", "GetMouseFocus", "GetPlayerFacing", "GetSubZoneText", "GetTime",
     "GetZoneText", "GetUnitSpeed", "IsAltKeyDown", "IsControlKeyDown", "IsMouseButtonDown", "IsShiftKeyDown", "TakeTaxiNode", "TomTom", "UIParent", "UnitFactionGroup", "UnitLevel", "UnitOnTaxi",
     "GetCVar", "GetScreenHeight", "GetScreenWidth", "HideUIPanel", "Screenshot", "SetCVar", "ShowUIPanel", "time",
     "UnitPosition", "WorldMapFrame", "debugprofilestop", "geterrorhandler", "hooksecurefunc", "issecretvalue", "strtrim",

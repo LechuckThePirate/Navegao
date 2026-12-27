@@ -242,9 +242,8 @@ describe("Route", function()
     end)
 
     it("home by the hearthstone, goes on to the next leg even when the plan takes many frames", function()
-        WowMock.bind = "Inn"
         StandAt(0.85, 0.85)
-        FireEvent("CHAT_MSG_SYSTEM", "")
+        BindHere("Inn")
         StandAt(0.1, 0.1)
         ns.Route_Add(stop(0.9, 0.9, "Goal"))
         assert.are.equal("hearth", ns.Route().legs[1].kind)

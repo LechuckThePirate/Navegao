@@ -40,7 +40,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     elseif event == "TAXIMAP_OPENED" then
         ns.Taxi_MapOpened()
     elseif event == "CHAT_MSG_SYSTEM" then
-        ns.Hearth_SystemMessage()
+        ns.Hearth_SystemMessage(arg1)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         ns.Hearth_SpellSucceeded(arg1, arg3)
     elseif event == "GLOBAL_MOUSE_DOWN" or event == "GLOBAL_MOUSE_UP" then

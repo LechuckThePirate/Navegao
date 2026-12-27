@@ -272,6 +272,7 @@ IsMouseButtonDown = function() return WowMock.mouseDown end
 GetCursorPosition = function() return WowMock.cursor[1], WowMock.cursor[2] end
 GetZoneText = function() return "Zone" end
 GetSubZoneText = function() return "" end
+ERR_DEATHBIND_SUCCESS_S = "%s is now your home."
 GetBindLocation = function() return WowMock.bind end
 GetItemCount = function(id) return id == 6948 and WowMock.hearthstones or 0 end
 GetItemCooldown = function() return WowMock.hearthCooldown[1], WowMock.hearthCooldown[2] end
