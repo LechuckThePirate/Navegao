@@ -76,7 +76,7 @@ On foot in gold, flights in blue through every stop, the hearthstone in violet.
 
 ### Works with OpenMap
 With **OpenMap**'s seamless world map, the whole route is drawn across
-every zone at any zoom, Alt-click adds a stop wherever you click, and Navegao!! has a button in OpenMap's menu: a
+every zone at any zoom, Alt-click adds a stop wherever you click (Questie's icons too), and Navegao!! has a button in OpenMap's menu: a
 click shows or hides the route, a right-click opens Navegao!!'s window.
 
 ![The whole route on OpenMap's seamless map](https://media.joanvilarino.online/navegao/images/screencaps/openmap.png)

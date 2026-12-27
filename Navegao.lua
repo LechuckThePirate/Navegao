@@ -20,7 +20,8 @@ ns.Route_OnStopAdded(function(point) ns.Screen_Reveal(point) end)
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
-for _, name in ipairs({ "TAXIMAP_OPENED", "CHAT_MSG_SYSTEM", "UNIT_SPELLCAST_SUCCEEDED" }) do
+for _, name in ipairs({ "TAXIMAP_OPENED", "CHAT_MSG_SYSTEM", "UNIT_SPELLCAST_SUCCEEDED",
+    "GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP" }) do
     pcall(events.RegisterEvent, events, name)
 end
 events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
@@ -39,9 +40,11 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     elseif event == "TAXIMAP_OPENED" then
         ns.Taxi_MapOpened()
     elseif event == "CHAT_MSG_SYSTEM" then
-        ns.Hearth_SystemMessage()
+        ns.Hearth_SystemMessage(arg1)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         ns.Hearth_SpellSucceeded(arg1, arg3)
+    elseif event == "GLOBAL_MOUSE_DOWN" or event == "GLOBAL_MOUSE_UP" then
+        ns.Questie_Mouse(event, arg1)
     end
 end)
 

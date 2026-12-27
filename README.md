@@ -13,7 +13,7 @@ hearthstone included, through as many stops as you like, in the order you choose
   and, with "Follow roads" on, along the roads: both from the game's own terrain (its heights and the road textures
   painted on it), so they are there for the whole world from the start.
 - **Several stops.** Add stops by Alt-clicking Navegao's map or the world map, with `/navegao add <x> <y> [name]`, with
-  "Add where I stand", or from another addon. Move them up or down or take them out under the map.
+  "Add where I stand", or from another addon. Alt-clicking Questie's icons on the world map works too. Move them up or down or take them out under the map.
 - **An arrow that follows the route**, not a straight line to the end: to the flight master, then from the landing on.
   With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, TomTom's arrow is given each leg instead.
 - **The route on the world map**: on foot in gold, flights in blue through every stop, the hearthstone in violet.

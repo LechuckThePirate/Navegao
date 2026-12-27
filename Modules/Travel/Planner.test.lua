@@ -45,9 +45,8 @@ describe("Planner", function()
     end)
 
     it("uses the hearthstone when home is close to the goal, unless told not to", function()
-        WowMock.bind = "Inn"
         StandAt(0.85, 0.85)
-        FireEvent("CHAT_MSG_SYSTEM", "")
+        BindHere("Inn")
         StandAt(0.1, 0.1)
         local legs = ns.Plan(ns.PlayerPoint(), At(0.9, 0.9))
         assert.are.same({ "hearth", "walk" }, kinds(legs))
@@ -62,9 +61,8 @@ describe("Planner", function()
     end)
 
     it("reaches another continent when home is there", function()
-        WowMock.bind = "Far Inn"
         StandAt(0.5, 0.5, 1)
-        FireEvent("CHAT_MSG_SYSTEM", "")
+        BindHere("Far Inn")
         StandAt(0.1, 0.1)
         local legs = ns.Plan(ns.PlayerPoint(), At(0.6, 0.6, 1))
         assert.are.same({ "hearth", "walk" }, kinds(legs))

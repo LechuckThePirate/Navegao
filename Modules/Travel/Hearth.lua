@@ -2,7 +2,8 @@ local _, ns = ...
 
 -- The hearthstone: a way home when it is off cooldown. The game only says the name of the place it is bound to
 -- (GetBindLocation), so where that is gets learnt: where the player stands when the game announces a new home (by
--- the innkeeper), or where the hearthstone just took them.
+-- the innkeeper), or where the hearthstone just took them. Until then, the flight master of the town
+-- with that name stands in for it.
 
 local HEARTHSTONE, HEARTH_SPELL = 6948, 8690
 ns.HEARTH_TIME = 20 -- the cast and the loading screen
@@ -11,11 +12,22 @@ local function bindName()
     return GetBindLocation and GetBindLocation() or nil
 end
 
+-- The flight master of the town with that name ("Orgrimmar" for "Orgrimmar, Durotar"): close enough to its inn.
+local function townPoint(name)
+    for id, n in pairs(ns.TAXI_NODES or {}) do
+        if ns.TaxiUsable(id) and ns.TaxiName(id):match("^[^,]+") == name then
+            return ns.Point(n[1], n[2], n[3], name)
+        end
+    end
+end
+
 -- Where the hearthstone takes the character, when that is known for its current home.
 function ns.HearthPoint()
-    local bind = ns.char and ns.char.bind
-    if not bind or bind.name ~= bindName() then return nil end
-    return ns.Point(bind.c, bind.x, bind.y, bind.name)
+    local name = bindName()
+    if not (ns.char and name) then return nil end
+    local bind = ns.char.bind
+    if bind and bind.name == name then return ns.Point(bind.c, bind.x, bind.y, name) end
+    return townPoint(name)
 end
 
 local function cooldownLeft()
@@ -41,22 +53,38 @@ end
 local function remember()
     local p, name = ns.PlayerPoint(), bindName()
     if not (p and name) then return end
-    ns.char.bind = { c = p.c, x = p.x, y = p.y, name = name }
+    ns.char.bind = { c = p.c, x = p.x, y = p.y, name = name, sure = true }
     if ns.Route_Replan then ns.Route_Replan() end
 end
 
--- A system message: the one that says "X is now your home" changes the bind's name; the player is by the innkeeper.
-function ns.Hearth_SystemMessage()
-    local name = bindName()
-    if name and not (ns.char.bind and ns.char.bind.name == name) then remember() end
+-- Whether a system message is the game's "X is now your home.", in the client's language.
+local function isNewHome(text)
+    text = ns.Plain(text)
+    if not (text and ERR_DEATHBIND_SUCCESS_S) then return false end
+    local before, after = ERR_DEATHBIND_SUCCESS_S:match("^(.-)%%[%d$]*s(.*)$")
+    return before ~= nil and #text > #before + #after
+        and text:sub(1, #before) == before and text:sub(#text - #after + 1) == after
 end
 
+-- A new home: the player is by the innkeeper. Any other system message says nothing about where home is (taking
+-- them all for it put home wherever the first one came). A moment later, for GetBindLocation to be up to date.
+function ns.Hearth_SystemMessage(text)
+    if isNewHome(text) then C_Timer.After(1, remember) end
+end
+
+local MOVED_YARDS = 100
 local hearthed = false
 function ns.Hearth_SpellSucceeded(unit, spellID)
     if unit == "player" and spellID == HEARTH_SPELL then
         hearthed, usedAt = true, GetTime()
+        local from = ns.PlayerPoint()
+        -- without a loading screen; still where it was cast, the jump is yet to come (or was no jump)
         C_Timer.After(3, function()
-            if hearthed then hearthed = false; remember() end
+            local at = ns.PlayerPoint()
+            if hearthed and from and at and (ns.Distance(from, at) or math.huge) > MOVED_YARDS then
+                hearthed = false
+                remember()
+            end
         end)
     end
 end
@@ -65,6 +93,6 @@ end
 function ns.Hearth_EnteredWorld()
     if hearthed then
         hearthed = false
-        C_Timer.After(1, remember)
+        if GetTime() - usedAt < JUST_USED then C_Timer.After(1, remember) end
     end
 end

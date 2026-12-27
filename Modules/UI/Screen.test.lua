@@ -243,9 +243,8 @@ describe("Screen", function()
         end)
 
         it("draws the hearthstone's jump to the other continent", function()
-            WowMock.bind = "Far Inn"
             StandAt(0.5, 0.5, 1)
-            FireEvent("CHAT_MSG_SYSTEM", "")
+            BindHere("Far Inn")
             StandAt(0.5, 0.5)
             ns.Route_Add(At(0.5, 0.4, 1))
             local s = open()

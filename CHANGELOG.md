@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the hearthstone could be routed to the wrong place (home in Orgrimmar, drawn and timed as if it led to
+  Grom'gol): any system message could set where home is. Only the innkeeper or the hearthstone itself does now. Homes
+  saved by older versions are forgotten; until the place is learnt again, the flight master of home's town stands in.
+- New: Alt-click on one of Questie's icons on the world map (OpenMap's too) adds a stop right there, named after the
+  quest, creature or object. Before, the icon kept the click and nothing happened.
+
 ## 0.3.1
 
 - Fixed: "AddOn 'Navegao' tried to call the protected function 'Frame:SetPropagateMouseClicks()'" when a new pin came

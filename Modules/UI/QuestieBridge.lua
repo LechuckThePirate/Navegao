@@ -330,6 +330,43 @@ function ns.Questie_Givers()
     return givers
 end
 
+------------------------------------------------------------------------------------------------- Alt-click on its icons
+
+-- Questie's icon on the world map (OpenMap's too) under the cursor, or nil. Its icons are buttons that keep the
+-- click from the map. Only looked at, never hooked: they are pooled, and Questie asks other addons to leave them alone.
+local function iconUnderCursor()
+    local f
+    if GetMouseFoci then f = (GetMouseFoci() or {})[1] elseif GetMouseFocus then f = GetMouseFocus() end
+    if type(f) ~= "table" or (f.IsForbidden and f:IsForbidden()) then return nil end
+    local name = f.GetName and f:GetName()
+    if type(name) ~= "string" or not name:find("^QuestieFrame%d+$") then return nil end
+    return type(f.data) == "table" and not f.miniMapIcon and f.UiMapID and f.x and f.y and f or nil
+end
+
+-- A stop where the icon is, named as the same spot is on Navegao's own map (a quest to take by the quest, the rest
+-- by who or what is there).
+local function addIcon(f)
+    local data = f.data
+    local p = ns.PointFromMap(f.UiMapID, f.x / 100, f.y / 100)
+    if not p then return false end
+    local manual = type(data.ManualTooltipData) == "table" and data.ManualTooltipData.Title -- (townsfolk)
+    local quest = questName(data)
+    p.title = data.Type == "available" and quest or data.Name or manual or quest or ns.PointTitle(p)
+    return ns.Route_Add(p)
+end
+
+-- The mouse's buttons, wherever they are pressed: a click is pressed and let go on the same icon, Alt held.
+local pressed
+function ns.Questie_Mouse(event, button)
+    if button ~= "LeftButton" then return end
+    local was = pressed
+    pressed = nil
+    if not (IsAltKeyDown() and WorldMapFrame and WorldMapFrame:IsShown()) then return end
+    local ok, f = pcall(iconUnderCursor)
+    if not (ok and f) then return end
+    if event == "GLOBAL_MOUSE_DOWN" then pressed = f elseif was == f then addIcon(f) end
+end
+
 -- What each step finds, for /navegao objectives: the source, then a line per quest in the log.
 function ns.Questie_Diagnose()
     local lines = {}

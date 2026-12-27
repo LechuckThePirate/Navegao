@@ -63,6 +63,12 @@ function StandAt(mx, my, c)
     WowMock.pos = At(mx, my, c)
 end
 
+-- The innkeeper makes the place where the player stands their home.
+function BindHere(name)
+    WowMock.bind = name
+    FireEvent("CHAT_MSG_SYSTEM", name .. " is now your home.")
+end
+
 -- Three Alliance flight masters on Testland (1 top-left, 3 top-right, 2 bottom-right; legs 1-3 and 3-2, both ways,
 -- 1600 yards each) and a Horde one (4), instead of the real data.
 function TestTaxi(ns)
