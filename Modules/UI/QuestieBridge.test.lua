@@ -193,6 +193,63 @@ describe("QuestieBridge", function()
         assert.are.equal(1, #ns.Search_Find("somebody"))
     end)
 
+    describe("Alt-click on its icons", function()
+        local icon, focus, wasShown, wasFoci
+        before_each(function()
+            wasShown, wasFoci = WorldMapFrame._shown, _G.GetMouseFoci
+            WorldMapFrame._shown = true
+            WowMock.alt = true
+            icon = { GetName = function() return "QuestieFrame12" end, UiMapID = 100, x = 20, y = 30,
+                data = { Id = 7, Type = "monster", Name = "Young Boar", QuestData = { name = "The Boar Hunt" } } }
+            focus = icon
+            _G.GetMouseFoci = function() return { focus } end
+        end)
+        after_each(function()
+            WorldMapFrame._shown, _G.GetMouseFoci = wasShown, wasFoci
+        end)
+        local function click(button)
+            FireEvent("GLOBAL_MOUSE_DOWN", button or "LeftButton")
+            FireEvent("GLOBAL_MOUSE_UP", button or "LeftButton")
+            return ns.Route_Stops()
+        end
+
+        it("adds a stop where the icon is, named after what is there", function()
+            local stops = click()
+            assert.are.equal(1, #stops)
+            assert.are.equal("Young Boar", stops[1].title)
+            assert.are.equal(At(0.2, 0.3).x, stops[1].x)
+            assert.are.equal(At(0.2, 0.3).y, stops[1].y)
+        end)
+
+        it("names a quest to take after the quest, townsfolk after their tooltip", function()
+            icon.data.Type = "available"
+            assert.are.equal("The Boar Hunt", click()[1].title)
+            icon.data = { Type = "manual", ManualTooltipData = { Title = "Innkeeper" } }
+            assert.are.equal("Innkeeper", click()[2].title)
+        end)
+
+        it("adds nothing without Alt, with another button, or with the map closed", function()
+            assert.are.equal(0, #click("RightButton"))
+            WowMock.alt = false
+            assert.are.equal(0, #click())
+            WowMock.alt = true
+            WorldMapFrame._shown = false
+            assert.are.equal(0, #click())
+        end)
+
+        it("adds nothing on the minimap's icons, other frames, or a drag that ends on an icon", function()
+            icon.miniMapIcon = true
+            assert.are.equal(0, #click())
+            icon.miniMapIcon = nil
+            focus = { GetName = function() return "SomethingElse" end, data = {}, UiMapID = 100, x = 1, y = 1 }
+            assert.are.equal(0, #click())
+            FireEvent("GLOBAL_MOUSE_DOWN", "LeftButton")
+            focus = icon
+            FireEvent("GLOBAL_MOUSE_UP", "LeftButton")
+            assert.are.equal(0, #ns.Route_Stops())
+        end)
+    end)
+
     it("without Questie there are no quests to take", function()
         assert.is_false(ns.Questie_GiversAvailable())
         assert.are.same({}, ns.Questie_Givers())

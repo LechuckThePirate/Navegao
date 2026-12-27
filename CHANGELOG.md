@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: Alt-click on one of Questie's icons on the world map (OpenMap's too) adds a stop right there, named after the
+  quest, creature or object. Before, the icon kept the click and nothing happened.
+
 ## 0.3.1
 
 - Fixed: "AddOn 'Navegao' tried to call the protected function 'Frame:SetPropagateMouseClicks()'" when a new pin came
