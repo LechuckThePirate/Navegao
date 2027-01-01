@@ -19,7 +19,7 @@ ns.TILE_YARDS = TILE
 local TITLE_H = 26
 local MIN_SPAN, MAX_SPAN = 150, 120000 -- yards across the map, zoomed in and out the most
 local DEFAULT_SPAN = 1200
-local BACKGROUND = { 0.11, 0.21, 0.27 } -- the sea, about the minimap's deep water
+local BACKGROUND = { 0.11, 0.21, 0.27 } -- beyond the world's map (and the sea, when the client gives no such map)
 -- Farther out than this (yards across the map) only the flight masters keep their pins: the rest would cover it.
 local FAR_PINS_SPAN, FAR_PINS = 8000, { taxi = true }
 -- the legs other than the one under way are drawn this much fainter (and thinner)
@@ -42,9 +42,13 @@ local ICONS = {
 local SMART_TIPS = { on = L["On: the map frames the leg under way."], held = L["Held until the next leg (you zoomed)."],
     off = L["Off."] }
 
--- Where each continent goes in the atlas (yards). Its tiles span about 20000 yards each way; Kalimdor's east coast
--- ends up some 4000 yards west of the Eastern Kingdoms' west coast, their middles level.
-local ATLAS = { [0] = { x = 0, y = 0 }, [1] = { x = -1000, y = 24000 } }
+-- The game's map of the whole world, drawn under everything: its sea shows wherever the tiles don't. Its north-west
+-- corner and size in atlas yards, worked out from where the client puts the Eastern Kingdoms on it (UiMapAssignment).
+local WORLD_MAP, WORLD = 947, { x = 9895, y = 32601, w = 44688, h = 29795 }
+local ART_TILE = 256 -- pixels of each of its pieces
+
+-- Where each continent goes in the atlas (yards): Kalimdor where that map has it (at the same scale, near enough).
+local ATLAS = { [0] = { x = 0, y = 0 }, [1] = { x = -4869, y = 23920 } }
 local CONTINENTS = { 0, 1 }
 
 ------------------------------------------------------------------------------------------------- geometry
@@ -144,6 +148,8 @@ local HEADING_MAX_SPAN = 4000
 local DRAWN_FROM, DRAWN_FULL = 2500, 5000
 local MY_ZONE = { 1, 0.82, 0, 0.35 } -- the player's zone, lit with its own shape (DrawnMap.lua, ns.ZoneShape)
 local tileTex = {}        -- [c * 10000 + X * 100 + Y] = texture
+local landMask = {}       -- [c] = the mask that cuts the open sea off the continent's tiles
+local worldTex            -- the world map's pieces
 local drawnTex = {}       -- [c] = { textures of the drawn pieces }, made the first time the continent is drawn far out
 local shapeZone           -- the zone whose shape is lit
 local continentsInView
@@ -157,6 +163,7 @@ local function tileTexture(key, id)
     if t then return t end
     t = screen.tilesLayer:CreateTexture(nil, "BACKGROUND", nil, 1)
     t:SetTexture(id)
+    t:AddMaskTexture(landMask[math.floor(key / 10000)])
     t.fileID, t.key = id, key
     tileTex[key] = t
     return t
@@ -186,6 +193,64 @@ local function placeDrawn(t)
     t:ClearAllPoints()
     t:SetPoint("CENTER", screen.canvas, "CENTER", -(p.y + o.y) * unit, (p.x + o.x) * unit)
     t:SetSize(p.w * unit + seam, p.h * unit + seam)
+end
+
+-- The masks (Data/<Flavor>/Land<c>.png, tools/sea_mask.mjs: the minimap paints the open sea almost black): each covers
+-- its continent's whole grid of 64 x 64 tiles, whose middle is the continent's origin.
+local function makeMasks()
+    for _, c in ipairs(CONTINENTS) do
+        local m = screen.tilesLayer:CreateMaskTexture()
+        m:SetTexture(("Interface\\AddOns\\Navegao\\Data\\Forever\\Land%d.png"):format(c), "CLAMPTOBLACKADDITIVE",
+            "CLAMPTOBLACKADDITIVE")
+        landMask[c] = m
+    end
+end
+
+-- The world map's pieces, from the client (none: the plain background stays).
+local function makeWorld()
+    worldTex = {}
+    local layers = C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(WORLD_MAP)
+    local l = layers and layers[1]
+    local files = l and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(WORLD_MAP, 1)
+    if not files then return end
+    local tw, th = l.tileWidth or ART_TILE, l.tileHeight or ART_TILE
+    local cols = math.ceil(l.layerWidth / tw)
+    local across, down = WORLD.w / l.layerWidth, WORLD.h / l.layerHeight -- yards a pixel, across and down
+    for i, file in ipairs(files) do
+        local left, top = (i - 1) % cols * tw, math.floor((i - 1) / cols) * th
+        local pw, ph = math.min(tw, l.layerWidth - left), math.min(th, l.layerHeight - top)
+        if pw > 0 and ph > 0 then
+            local t = screen.canvas:CreateTexture(nil, "BACKGROUND")
+            t:SetTexture(file)
+            -- its north-west corner, its size, and how much of the texture the map uses (the last row and column are cut)
+            t.world = { x = WORLD.x - top * down, y = WORLD.y - left * across, w = tw * across, h = th * down,
+                u = pw / tw, v = ph / th }
+            worldTex[#worldTex + 1] = t
+        end
+    end
+end
+
+-- The world map and the masks on the canvas: fixed places north up (`turned` nil), or turned with the tiles, each
+-- around its own center, in screen pixels.
+local function placeSea(turned)
+    local scale = turned and view.scale or unit
+    local seam = turned and 1 or 1 / (view.scale / unit)
+    local function place(t, ax, ay, w, h)
+        local sx, sy = -ay * scale, ax * scale
+        if turned then sx, sy = ns.ViewToScreen(view, ax, ay) end
+        t:ClearAllPoints()
+        t:SetPoint("CENTER", screen.canvas, "CENTER", sx, sy)
+        t:SetSize(w * scale + seam, h * scale + seam)
+        t:SetRotation(turned and view.angle or 0)
+    end
+    for _, t in ipairs(worldTex) do
+        -- turned, a piece goes whole: turning a texture may undo its cut
+        local p = t.world
+        local u, v = turned and 1 or p.u, turned and 1 or p.v
+        place(t, p.x - p.h * v / 2, p.y - p.w * u / 2, p.w * u, p.h * v)
+        if not turned then t:SetTexCoord(0, u, 0, v) end
+    end
+    for c, m in pairs(landMask) do place(m, ATLAS[c].x, ATLAS[c].y, 64 * TILE, 64 * TILE) end
 end
 
 -- The player's zone lit with its shape: placed on the canvas like the pieces (its north-west corner, its size).
@@ -246,6 +311,7 @@ local function drawWorld(w, h)
         canvas:SetScale(1)
         canvas:ClearAllPoints()
         canvas:SetPoint("CENTER", screen.map, "CENTER", 0, 0)
+        placeSea(true)
         local wanted = showRange(w, h)
         for key, id in pairs(wanted) do
             local t = tileTexture(key, id)
@@ -264,6 +330,7 @@ local function drawWorld(w, h)
     if turning or not k or k < 0.5 or k > 2 then
         turning, unit, lastRange = false, view.scale, nil
         k = 1
+        placeSea()
         for _, t in pairs(tileTex) do placeStill(t) end
         for _, list in pairs(drawnTex) do for _, t in ipairs(list) do placeDrawn(t) end end
         placeShape()
@@ -897,7 +964,8 @@ local function create()
     local canvas = CreateFrame("Frame", nil, map)
     canvas:SetSize(1, 1)
     screen.canvas = canvas
-    -- on the canvas, bottom to top: the minimap's tiles, the drawn map, the player's zone lit with its shape
+    -- on the canvas, bottom to top: the world's map (the canvas' own textures), the minimap's tiles,
+    -- the drawn map, the player's zone lit with its shape
     local function layer(level)
         local f = CreateFrame("Frame", nil, canvas)
         f:SetSize(1, 1)
@@ -906,6 +974,8 @@ local function create()
         return f
     end
     screen.tilesLayer, screen.drawnLayer, screen.shapeLayer = layer(1), layer(2), layer(3)
+    makeMasks()
+    makeWorld()
     screen.zoneShape = screen.shapeLayer:CreateTexture(nil, "OVERLAY")
     screen.zoneShape:SetBlendMode("ADD")
     screen.zoneShape:SetVertexColor(MY_ZONE[1], MY_ZONE[2], MY_ZONE[3], MY_ZONE[4])

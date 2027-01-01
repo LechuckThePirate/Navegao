@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: the sea on Navegao!!'s map is the game's own drawn world map, instead of the minimap's almost black water. The
+  far north of the Eastern Kingdoms, cut off when zoomed out, shows too.
+- Fixed: bright green squares off some coasts (minimap tiles this client doesn't have).
 - Fixed: the hearthstone could be routed to the wrong place (home in Orgrimmar, drawn and timed as if it led to
   Grom'gol): any system message could set where home is. Only the innkeeper or the hearthstone itself does now. Homes
   saved by older versions are forgotten; until the place is learnt again, the flight master of home's town stands in.

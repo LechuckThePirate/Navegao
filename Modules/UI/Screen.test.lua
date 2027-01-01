@@ -282,6 +282,29 @@ describe("Screen", function()
             assert.are_not.equal(canvasBefore, s.canvas._set.SetPoint[4])
         end)
 
+        it("lays the world's map under the tiles, and cuts the open sea off them", function()
+            C_Map.GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
+            C_Map.GetMapArtLayerTextures = function()
+                local files = {}
+                for i = 1, 12 do files[i] = 900 + i end
+                return files
+            end
+            local s = open()
+            C_Map.GetMapArtLayers, C_Map.GetMapArtLayerTextures = nil, nil
+            local pieces = WowMock.FindAll(function(f) return f.world and f._parent == s.canvas end)
+            assert.are.equal(12, #pieces)
+            assert.are.same({ 0, 234 / 256, 0, 156 / 256 }, pieces[12]._set.SetTexCoord) -- the corner, cut short
+            assert.near(9895 - 29795, pieces[12].world.x - pieces[12].world.h * pieces[12].world.v, 1e-6)
+            local masks = WowMock.FindAll(function(f) return f._kind == "MaskTexture" and f._parent == s.tilesLayer end)
+            assert.are.equal(2, #masks)
+            -- turning with the player, the sea turns with the tiles
+            WowMock.facing = 1
+            s.controls.heading:Click()
+            ns.Screen_Update()
+            assert.are.equal(-1, pieces[1]._set.SetRotation[1])
+            assert.are.equal(-1, masks[1]._set.SetRotation[1])
+        end)
+
         it("far out, heading up gives way to north up", function()
             local s = open()
             WowMock.facing = 1

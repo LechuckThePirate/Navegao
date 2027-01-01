@@ -29,7 +29,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
 - `Modules/UI/` `Arrow.lua` (own arrow / TomTom bridge), `Panel.lua` (route window), `MapOverlay.lua` (world map lines,
   Alt-click). `Modules/API/API.lua` is the public `NavegaoAPI`: keep it stable, bump `version` on a breaking change.
 - `Modules/UI/Screen.lua` Navegao's one window: the map on top, `Panel.lua`'s route section under it. Both continents
-  share one plane, the "atlas" (`ATLAS` offsets: Kalimdor 24000 yards west of the Eastern Kingdoms; `ns.ToAtlas`,
+  share one plane, the "atlas" (`ATLAS` offsets: Kalimdor placed as on the game's world map, uiMap 947, whose art is
+  drawn under everything as the sea; `ns.ToAtlas`,
   `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
   and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
 - `Modules/UI/Search.lua` the search box at the top of the window: quests in the log (the game map's spot for each,
@@ -61,6 +62,10 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   pin, corpse), each a layer with an `available()` check; the "Show" drop-down. Pins are cached 3 s per continent.
 - `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
   1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
+  Then `--prune <game folder>` drops the tiles the installed client lacks (it paints them bright green).
+- `Data/Forever/Land<continent>.png` are **generated** by `node tools/sea_mask.mjs` from the installed client's tiles
+  (`tools/casc.mjs` reads its storage, `tools/blp.mjs` its textures; ffmpeg): masks over the minimap tiles that cut the
+  open sea off them. Redo them after `Minimap.lua`.
 - `Modules/Travel/Terrain.lua` the ground as a grid of the terrain's chunks (33.3 yards): `Data/Forever/Steep.lua`
   (too steep to cross, rough, and each rough chunk's ways out, `ns.EXITS`, from its 8 x 8 cells' slopes: a narrow
   ramp between cliffs stays open, a cliff band is shut) and `RoadGrid.lua` (roads), one bit a chunk, base64 rows. The planner floods it (binary heap)
