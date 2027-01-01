@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: Zephras Isle. Navegao!!'s map shows it (in the sea between the continents), with the player, the route, the stops
+  and its pins; the search finds the isle, its places and its quests; on foot the way goes round its cliffs and keeps
+  off the void, and along its roads with "Follow roads". Before, routes there were straight lines nobody could see.
 - New: the sea on Navegao!!'s map is the game's own drawn world map, instead of the minimap's almost black water. The
   far north of the Eastern Kingdoms, cut off when zoomed out, shows too.
 - Fixed: bright green squares off some coasts (minimap tiles this client doesn't have).

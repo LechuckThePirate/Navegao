@@ -9,8 +9,9 @@ local FLIGHT_SPEED = 30 -- yards a second along the flight's path, until a trip 
 local HOP_TIME = 3      -- each stop on the way of a trip with several legs
 ns.BOARD_TIME = 10      -- talking to the flight master and picking the destination
 
--- the uiMap of each continent (C_TaxiMap wants a map, the tables say a continent)
-local CONTINENT_MAPS = { [0] = 1415, [1] = 1414 }
+-- the uiMap of each continent (C_TaxiMap wants a map, the tables say a continent). Zephras Isle is a continent of its
+-- own (2991) whose only map is a zone's.
+local CONTINENT_MAPS = { [0] = 1415, [1] = 1414, [2991] = 2521 }
 ns.CONTINENT_MAPS = CONTINENT_MAPS
 
 local nodes, legs -- built from the data on first use: [id] = node; [from] = { { to, seconds } }

@@ -47,6 +47,8 @@ end
 local FLOOD_REACH = 2500
 local FAR_REACH, FAR_MIN = 40000, 8000
 local DETOUR = 1.4
+-- Zephras Isle floats: between its docks the straight line goes over the void, and the way round is much longer.
+local DETOURS = { [2991] = 3 }
 
 -- Whether the straight line between two points crosses ground the terrain says can't be crossed (sampled every half
 -- a chunk; the ends' own surroundings don't count).
@@ -127,7 +129,7 @@ function plan(from, to, opts, useGround)
                     if ground then
                         list[#list + 1] = { v, ground / speed, { kind = "walk", flood = flood, back = v == 2 and u ~= 1 } }
                     elseif d > farReach or not ((u == 1 and fromFlood) or (v == 2 and toFlood)) then
-                        local yards = (useGround and blockedLine(pu, pv)) and d * DETOUR or d
+                        local yards = (useGround and blockedLine(pu, pv)) and d * (DETOURS[pu.c] or DETOUR) or d
                         list[#list + 1] = { v, yards / speed, { kind = "walk" } }
                     end
                 end

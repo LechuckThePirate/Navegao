@@ -9,8 +9,10 @@ local L = ns.L
 local CACHE_SECONDS = 3
 local POI_ICONS = "Interface\\Minimap\\POIIcons"
 
+-- The zone maps of continent c (uiMapIDs).
 local function zonesOf(c)
     local continent = ns.CONTINENT_MAPS[c]
+    if continent and ns.IsZoneMap(continent) then return { continent } end
     if not (continent and C_Map.GetMapChildrenInfo) then return {} end
     local ok, list = pcall(C_Map.GetMapChildrenInfo, continent, Enum.UIMapType.Zone, true)
     local out = {}
@@ -225,7 +227,7 @@ function ns.SetLayer(key, on)
     ns.Layers_Forget()
 end
 
-local cache = {} -- [key] = { c, at, pins }
+local cache = {} -- [key] = { [continent] = { at, pins } }: several continents can be in view at once
 function ns.Layers_Forget()
     cache = {}
 end
@@ -236,11 +238,13 @@ function ns.Layers_Pins(c, only)
     local now = GetTime()
     for _, layer in ipairs(ns.LAYERS) do
         if ns.LayerOn(layer.key) and (not only or only[layer.key]) and layer.available() then
-            local entry = cache[layer.key]
-            if not (entry and entry.c == c and now - entry.at < CACHE_SECONDS) then
+            local byContinent = cache[layer.key] or {}
+            cache[layer.key] = byContinent
+            local entry = byContinent[c]
+            if not (entry and now - entry.at < CACHE_SECONDS) then
                 local ok, pins = pcall(layer.collect, c)
-                entry = { c = c, at = now, pins = ok and pins or {} }
-                cache[layer.key] = entry
+                entry = { at = now, pins = ok and pins or {} }
+                byContinent[c] = entry
             end
             for _, p in ipairs(entry.pins) do
                 p.layer = layer.key

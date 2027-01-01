@@ -25,7 +25,7 @@ function isSea(r, g, b) {
 
 const casc = openCasc(GAME, "wowf");
 const list = readFileSync("Data/Forever/Minimap.lua", "utf8");
-for (const [, c, body] of list.matchAll(/\[(\d)\] = \{ --[^\n]*\n([\s\S]*?)\n {4}\}/g)) {
+for (const [, c, body] of list.matchAll(/\[(\d+)\] = \{ --[^\n]*\n([\s\S]*?)\n {4}\}/g)) {
     const sea = new Float32Array(W * W).fill(1); // the share of each pixel that is deep water
     for (const [, key, id] of body.matchAll(/\[(\d+)\] = (\d+)/g)) {
         const buf = casc.read(+id);

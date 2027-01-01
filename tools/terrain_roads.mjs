@@ -3,7 +3,7 @@
 // yards), which textures are painted and how strongly (64 x 64 alpha cells). Textures whose name says road
 // (ROAD_TEXTURES) make a mask, and the chunks the mask runs through are the road chunks (the grid the planner walks). Node 18+.
 //
-//   node tools/terrain_roads.mjs fetch [--continent 0|1] [--first regex]
+//   node tools/terrain_roads.mjs fetch [--continent id] [--first regex]
 //                                                            downloads each tile's _tex0.adt from wago.tools (one a
 //                                                            second), keeps the masks of its CANDIDATES textures, the
 //                                                            ground apart (tools/local/terrain/<continent>_layers/),
@@ -15,7 +15,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { parseTex0 } from "./terrain_adt.mjs";
 
 const BUILD = "1.60.1.71139";
-const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimdor", wdt: 782779 } };
+const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimdor", wdt: 782779 },
+    2991: { folder: "2991", wdt: 7198644 } }; // (Zephras Isle, a continent of its own)
 const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3;
 const PX = 8;          // mask pixels a chunk side: 4.2 yards a pixel, 128 a tile side
@@ -207,7 +208,7 @@ async function fetchContinent(c, first) {
 }
 
 const cmd = process.argv[2];
-const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : [0, 1];
+const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : Object.keys(CONTINENTS).map(Number);
 if (cmd === "fetch") {
     const fi = process.argv.indexOf("--first");
     const first = fi > 0 ? new RegExp(process.argv[fi + 1]) : null;
@@ -283,5 +284,5 @@ if (cmd === "fetch") {
     writeFileSync("Data/Forever/RoadGrid.lua", out.join("\n"));
     console.log("Data/Forever/RoadGrid.lua written");
 } else {
-    console.log("usage: node tools/terrain_roads.mjs fetch|build [--continent 0|1]");
+    console.log("usage: node tools/terrain_roads.mjs fetch|build [--continent id]");
 }

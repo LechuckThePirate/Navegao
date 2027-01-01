@@ -33,6 +33,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   drawn under everything as the sea; `ns.ToAtlas`,
   `ns.FromAtlas`); minimap tiles (`mapX_Y`: X grows east, Y south, 533.33 yards each) hang from a canvas placed once and only moved
   and scaled (cheap at any zoom); heading up turns each tile instead, so only near (tiles >= 24 px). Follow / explore.
+  Zephras Isle is a continent of its own (2991, whose one map is a zone's, 2521: `ns.IsZoneMap`), which the world map
+  leaves out: it goes in the empty sea between them.
 - `Modules/UI/Search.lua` the search box at the top of the window: quests in the log (the game map's spot for each,
   `C_QuestLog.GetQuestsOnMap`), flight masters, home, docks, the layers' dungeons/POIs, subzones and zones; names
   folded (`ns.Search_Fold`), still things gathered once, the rest every 3 s. Enter go, Shift stop, Ctrl look.
@@ -62,7 +64,8 @@ conventions: `Completao`, `Embolsao`, `Aggreao` (under `D:\Source\WowAddons\`).
   pin, corpse), each a layer with an `available()` check; the "Show" drop-down. Pins are cached 3 s per continent.
 - `Data/Forever/Minimap.lua` is **generated** by `node tools/wago_minimap.mjs` (about four minutes, one page every
   1.5 s) from the public file list at wago.tools: `[continent][X * 100 + Y] = FileDataID`. Never hand-edit.
-  Then `--prune <game folder>` drops the tiles the installed client lacks (it paints them bright green).
+  Then `--prune <game folder>` drops the tiles the installed client lacks (it paints them bright green), and last
+  `--isles <game folder>` adds the continents the file list may not name (Zephras Isle), from that client.
 - `Data/Forever/Land<continent>.png` are **generated** by `node tools/sea_mask.mjs` from the installed client's tiles
   (`tools/casc.mjs` reads its storage, `tools/blp.mjs` its textures; ffmpeg): masks over the minimap tiles that cut the
   open sea off them. Redo them after `Minimap.lua`.

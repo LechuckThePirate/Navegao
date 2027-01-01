@@ -128,10 +128,20 @@ function ns.FormatTime(seconds)
     return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
 end
 
+-- Whether a map is a zone's: the one map of a continent that is a single zone (Zephras Isle).
+function ns.IsZoneMap(mapID)
+    local info = C_Map.GetMapInfo(mapID)
+    return info ~= nil and info.mapType == Enum.UIMapType.Zone
+end
+
 -- The zone a point is in, and where on its map: the client's own answer for its continent's map at that spot
 -- (C_Map.GetMapInfoAtPosition); a world position alone only gives the continent. mapID, x, y (0-1), or nil.
 function ns.ZoneOf(p)
     local continent = ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[p.c]
+    if continent and ns.IsZoneMap(continent) then
+        local _, x, y = ns.MapFromPoint(p, continent)
+        if x then return continent, x, y end
+    end
     if continent and C_Map.GetMapInfoAtPosition then
         local _, cx, cy = ns.MapFromPoint(p, continent)
         local info = cx and C_Map.GetMapInfoAtPosition(continent, cx, cy)

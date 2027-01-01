@@ -5,6 +5,8 @@
 //
 //   node tools/wago_minimap.mjs [--flavor forever]
 //   node tools/wago_minimap.mjs --prune "D:/Games/World of Warcraft"   drops the tiles that installed client lacks
+//   node tools/wago_minimap.mjs --isles "D:/Games/World of Warcraft"   only the continents of ISLES, from that client
+//                                                                      (run it last: a full run leaves them out)
 //
 // Polite on purpose: one page (25 files) every 1.5 s, about four minutes for both continents.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -17,6 +19,8 @@ if (!FOLDER) throw new Error(`unknown flavor ${FLAVOR}`);
 
 // the continents of this client: the game's continent id and the folder of its tiles
 const CONTINENTS = [{ id: 0, folder: "azeroth" }, { id: 1, folder: "kalimdor" }];
+// continents new in this client, whose tiles the file list may not name: their WDT (Map table, WdtFileDataID) says them
+const ISLES = [{ id: 2991, folder: "2991 (Zephras Isle)", wdt: 7198644 }];
 const DELAY_MS = 1500;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -52,13 +56,38 @@ function continentLines(id, folder, tiles) {
 if (args.includes("--prune")) {
     const casc = openCasc(args[args.indexOf("--prune") + 1], "wowf");
     const file = `Data/${FOLDER}/Minimap.lua`;
-    const pruned = readFileSync(file, "utf8").replace(/ {4}\[(\d)\] = \{ -- (\w+)[^\n]*\n([\s\S]*?)\n {4}\},/g, (_, id, folder, body) => {
+    const pruned = readFileSync(file, "utf8").replace(/ {4}\[(\d+)\] = \{ -- ([^,\n]+)[^\n]*\n([\s\S]*?)\n {4}\},/g, (_, id, folder, body) => {
         const all = [...body.matchAll(/\[(\d+)\] = (\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
         const kept = all.filter(([, fdid]) => casc.has(fdid));
         console.log(`${folder}: ${all.length - kept.length} tiles dropped`);
         return continentLines(id, folder, new Map(kept)).join("\n");
     });
     writeFileSync(file, pruned);
+    process.exit();
+}
+
+if (args.includes("--isles")) {
+    const casc = openCasc(args[args.indexOf("--isles") + 1], "wowf");
+    const file = `Data/${FOLDER}/Minimap.lua`;
+    let text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    for (const { id, folder, wdt } of ISLES) {
+        const buf = casc.read(wdt);
+        const tiles = new Map();
+        for (let p = 0; p + 8 <= buf.length;) { // MAID: 64 x 64 tiles, 8 FileDataIDs each, the last its minimap's
+            const size = buf.readUInt32LE(p + 4);
+            if (buf.toString("ascii", p, p + 4) === "DIAM") {
+                for (let i = 0; i < 4096; i++) {
+                    const fdid = buf.readUInt32LE(p + 8 + i * 32 + 28);
+                    if (fdid && casc.has(fdid)) tiles.set((i % 64) * 100 + Math.floor(i / 64), fdid);
+                }
+            }
+            p += 8 + size;
+        }
+        text = text.replace(new RegExp(` {4}\\[${id}\\] = \\{ --[\\s\\S]*?\\n {4}\\},\\n`), "");
+        text = text.replace(/\n\}\n$/, () => `\n${continentLines(id, folder, tiles).join("\n")}\n}\n`);
+        console.log(`${folder}: ${tiles.size} tiles`);
+    }
+    writeFileSync(file, text);
     process.exit();
 }
 
