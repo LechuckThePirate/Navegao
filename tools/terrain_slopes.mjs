@@ -3,7 +3,7 @@
 // Each of a chunk's 8 x 8 cells is steep when its slope passes MAX_SLOPE; a chunk too steep to cross is one where
 // more than STEEP_SHARE of its cells are. Node 18+.
 //
-//   node tools/terrain_slopes.mjs fetch [--continent 0|1]   downloads each tile's root ADT from wago.tools (one a
+//   node tools/terrain_slopes.mjs fetch [--continent id]    downloads each tile's root ADT from wago.tools (one a
 //                                                            second), keeps the share of steep cells of each of its
 //                                                            256 chunks, deletes the file; resumes where it stopped
 //   node tools/terrain_slopes.mjs build                      Data/Forever/Steep.lua and a picture per continent
@@ -11,7 +11,9 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { execFileSync } from "node:child_process";
 
 const BUILD = "1.60.1.71139";
-const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimdor", wdt: 782779 } };
+const CONTINENTS = { 0: { folder: "azeroth", wdt: 775971 }, 1: { folder: "kalimdor", wdt: 782779 },
+    // (Zephras Isle, a continent of its own, floats: the ground under this height (yards) is the void round it)
+    2991: { folder: "2991", wdt: 7198644, abyss: 100 } };
 const CACHE = "tools/local/terrain";
 const TILE = 1600 / 3, CHUNK = TILE / 16, CELL = CHUNK / 8;
 const MAX_SLOPE = Math.tan(50 * Math.PI / 180); // the steepest a character walks up
@@ -58,7 +60,9 @@ async function tilesOf(c) {
 
 // The slope (whole degrees, rounded up) of each of the 8 x 8 cells (4.2 yards) of a tile's 256 chunks: chunk k = row * 16 + col
 // from the north-west, its cell (r, c) at k * 64 + r * 8 + c. A chunk the file lacks is flat (as it always was).
-function cellsOf(buf) {
+// Under the height `abyss`, if any, a cell is a drop into the void: ABYSS degrees, never crossed.
+const ABYSS = 90;
+function cellsOf(buf, abyss = -Infinity) {
     const out = new Uint8Array(256 * 64);
     for (const ch of chunksOf(buf)) {
         if (ch.id !== "MCNK") continue;
@@ -66,6 +70,7 @@ function cellsOf(buf) {
         const subs = chunksOf(buf, ch.start + 128, ch.end); // the chunk's header is 128 bytes
         const mcvt = subs.find((s) => s.id === "MCVT");
         if (!mcvt) continue;
+        const base = buf.readFloatLE(ch.start + 0x70); // the header's position: the heights are from it
         const h = [];
         for (let i = 0; i < 145; i++) h.push(buf.readFloatLE(mcvt.start + i * 4));
         // rows of 9 corners then 8 middles: corner (r, c) at 17 r + c, middle (r, c) at 17 r + 9 + c
@@ -75,6 +80,7 @@ function cellsOf(buf) {
             const rise = Math.max(Math.abs(corner(r, c) - m), Math.abs(corner(r, c + 1) - m),
                 Math.abs(corner(r + 1, c) - m), Math.abs(corner(r + 1, c + 1) - m));
             out[k * 64 + r * 8 + c] = Math.ceil(Math.atan(rise / half) * 180 / Math.PI); // (up: over 50 iff steeper than 50)
+            if (base + m < abyss) out[k * 64 + r * 8 + c] = ABYSS;
         }
     }
     return out;
@@ -111,7 +117,7 @@ async function fetchContinent(c) {
         if (existsSync(out)) continue;
         const buf = await download(t.root);
         await sleep(DELAY_MS);
-        const cells = buf ? cellsOf(buf) : new Uint8Array(0);
+        const cells = buf ? cellsOf(buf, CONTINENTS[c].abyss) : new Uint8Array(0);
         const steep = buf ? steepOfCells(cells) : new Uint8Array(0);
         writeFileSync(`${dir}/${t.x}_${t.y}.steep`, steep);
         writeFileSync(out, cells);
@@ -131,7 +137,8 @@ function buildContinent(c, share, picture) {
     // ground: outside the box nothing is (and far-off islands of the developers' don't stretch it)
     if (tiles.length === 0) return null; // nothing fetched yet (the build works on what has been, so far)
     // islands of a few tiles far from the rest (the developers' own, in a corner of the map) are left out: they would
-    // only stretch the box. Tiles within 3 of each other are one group; groups under 20 tiles go.
+    // only stretch the box. Tiles within 3 of each other are one group; groups under 20 tiles go
+    // (but the biggest: an isle can be small).
     const groupOf = new Map();
     let groups = 0;
     for (const t of tiles) {
@@ -147,7 +154,8 @@ function buildContinent(c, share, picture) {
     }
     const sizes = new Array(groups).fill(0);
     for (const g of groupOf.values()) sizes[g]++;
-    for (let i = tiles.length - 1; i >= 0; i--) if (sizes[groupOf.get(tiles[i])] < 20) tiles.splice(i, 1);
+    const least = Math.min(20, Math.max(...sizes));
+    for (let i = tiles.length - 1; i >= 0; i--) if (sizes[groupOf.get(tiles[i])] < least) tiles.splice(i, 1);
     const minX = Math.min(...tiles.map((t) => t.x)), minY = Math.min(...tiles.map((t) => t.y));
     const maxX = Math.max(...tiles.map((t) => t.x)), maxY = Math.max(...tiles.map((t) => t.y));
     const W = (maxX - minX + 1) * 16, H = (maxY - minY + 1) * 16;
@@ -216,6 +224,11 @@ function buildExits(c, rough) {
         for (let i = 0; i < 64; i++) if (!walkable(gx * 8 + (i % 8), gy * 8 + Math.floor(i / 8))) n++;
         return Math.round(n / 64 * 255) > STEEP_SHARE * 255;
     };
+    const allAbyss = (gx, gy) => {
+        const d = tileCells(minX + Math.floor(gx / 16), minY + Math.floor(gy / 16));
+        const k = ((gy % 16) * 16 + (gx % 16)) * 64;
+        return d.subarray(k, k + 64).every((v) => v === ABYSS);
+    };
     // each rough chunk's patch: a Set of its cells (r * 8 + c), or null when it has none
     const patches = new Map();
     const patchOf = (gx, gy) => {
@@ -280,6 +293,7 @@ function buildExits(c, rough) {
         for (let gx = 0; gx < W; gx++) {
             if (!isRough(gx, gy)) continue;
             if (!tileCells(minX + Math.floor(gx / 16), minY + Math.floor(gy / 16))) continue; // no cells (yet)
+            if (allAbyss(gx, gy)) continue; // (steep without an entry: blocked, as it should)
             const e = exitsOf(gx, gy);
             if (e === 255 && !steepChunk(gx, gy)) continue; // open every way, as with no entry (not so a steep one)
             s += B64[gx & 63] + B64[gx >> 6] + B64[e & 63] + B64[e >> 6];
@@ -292,7 +306,7 @@ function buildExits(c, rough) {
 }
 
 const cmd = process.argv[2];
-const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : [0, 1];
+const only = process.argv.includes("--continent") ? [Number(process.argv[process.argv.indexOf("--continent") + 1])] : Object.keys(CONTINENTS).map(Number);
 if (cmd === "fetch") {
     for (const c of only) await fetchContinent(c);
     console.log("fetched");
@@ -336,6 +350,6 @@ if (cmd === "fetch") {
     writeFileSync("Data/Forever/Steep.lua", out.join("\n"));
     console.log("Data/Forever/Steep.lua written");
 } else {
-    console.log("usage: node tools/terrain_slopes.mjs fetch|build [--continent 0|1]");
+    console.log("usage: node tools/terrain_slopes.mjs fetch|build [--continent id]");
 }
 export { steepOf, tilesOf, download };

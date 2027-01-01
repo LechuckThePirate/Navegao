@@ -8,7 +8,8 @@ local L = ns.L
 -- them: "heading up") until dragged, then it is free to explore until "Center" is pressed. Mouse wheel zooms with no
 -- limit worth the name (the whole world fits), Alt-click adds a stop.
 --
--- Both continents are drawn side by side, Kalimdor to the west of the Eastern Kingdoms as on the game's world map:
+-- The continents are drawn side by side, Kalimdor to the west of the Eastern Kingdoms as on the game's world map
+-- (and Zephras Isle, which that map leaves out, in the open sea between them):
 -- each continent's own world coordinates are moved by its ATLAS offset into one plane, the "atlas". A view is
 -- { x, y = the atlas point at the map's center, scale = pixels per yard, angle = radians the world is turned
 -- counterclockwise (0: north up; heading up: minus the player's facing) }. Screen coordinates are pixels from the
@@ -48,8 +49,12 @@ local WORLD_MAP, WORLD = 947, { x = 9895, y = 32601, w = 44688, h = 29795 }
 local ART_TILE = 256 -- pixels of each of its pieces
 
 -- Where each continent goes in the atlas (yards): Kalimdor where that map has it (at the same scale, near enough).
-local ATLAS = { [0] = { x = 0, y = 0 }, [1] = { x = -4869, y = 23920 } }
-local CONTINENTS = { 0, 1 }
+-- Zephras Isle floats off both, and that map doesn't show it: in the empty sea north of the Maelstrom.
+local ISLE = 2991
+local ATLAS = { [0] = { x = 0, y = 0 }, [1] = { x = -4869, y = 23920 }, [ISLE] = { x = 861, y = 9921 } }
+local CONTINENTS = { 0, 1, ISLE }
+-- How far from its own origin each continent's tiles reach, about (yards).
+local REACH = { [0] = 17000, [1] = 17000, [ISLE] = 5500 }
 
 ------------------------------------------------------------------------------------------------- geometry
 
@@ -70,7 +75,8 @@ function ns.ToAtlas(p)
     return p.x + o.x, p.y + o.y
 end
 
--- The continent an atlas point belongs to: the one with a tile there, or else the one whose middle is nearest.
+-- The continent an atlas point belongs to: the one with a tile there, or else the one whose middle is nearest (not the
+-- isle: the sea round it isn't its own).
 function ns.FromAtlas(ax, ay)
     local best, bestD
     for _, c in ipairs(CONTINENTS) do
@@ -80,7 +86,7 @@ function ns.FromAtlas(ax, ay)
         local tiles = ns.MINIMAP_TILES and ns.MINIMAP_TILES[c]
         if tiles and tiles[tx * 100 + ty] then return ns.Point(c, x, y) end
         local d = x * x + y * y
-        if not bestD or d < bestD then best, bestD = c, d end
+        if c ~= ISLE and (not bestD or d < bestD) then best, bestD = c, d end
     end
     local o = ATLAS[best]
     return ns.Point(best, ax - o.x, ay - o.y)
@@ -498,8 +504,8 @@ function continentsInView(w, h)
     local r = math.sqrt(w * w + h * h) / 2 / view.scale
     for _, c in ipairs(CONTINENTS) do
         local o = ATLAS[c]
-        -- a continent's tiles span about +-17000 yards around its own origin
-        if math.abs(view.x - o.x) < r + 17000 and math.abs(view.y - o.y) < r + 17000 then out[#out + 1] = c end
+        local reach = r + REACH[c]
+        if math.abs(view.x - o.x) < reach and math.abs(view.y - o.y) < reach then out[#out + 1] = c end
     end
     return out
 end

@@ -64,6 +64,14 @@ describe("Geo", function()
     end)
 
     it("names a point after its zone, not its continent: the client tells which zone is at that spot", function()
+        -- a continent that is a single zone (Zephras Isle): its map is the zone
+        WowMock.maps[2521] = { name = "Zephras Isle", mapType = 3, c = 2991, top = 5000, left = 4200, h = 3700, w = 5500 }
+        local isle, ix, iy = ns.ZoneOf(ns.Point(2991, 5000 - 370, 4200 - 1100))
+        assert.are.equal(2521, isle)
+        assert.near(0.2, ix, 1e-6)
+        assert.near(0.1, iy, 1e-6)
+        assert.are.equal("Zephras Isle", ns.ZoneName(ns.Point(2991, 4000, 2000)))
+        assert.are.same({ 2521 }, ns.ContinentZones(2991))
         WowMock.maps[1415] = { name = "Eastern Kingdoms", mapType = 2, c = 0, top = 4000, left = 4000, h = 8000, w = 8000 }
         local asked
         C_Map.GetMapInfoAtPosition = function(map, x, y)

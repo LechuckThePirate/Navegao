@@ -282,6 +282,23 @@ describe("Screen", function()
             assert.are_not.equal(canvasBefore, s.canvas._set.SetPoint[4])
         end)
 
+        it("places Zephras Isle in the sea between them, off their tiles", function()
+            local ax, ay = ns.ToAtlas(ns.Point(2991, 3100, 1450))
+            ns.MINIMAP_TILES = LoadAddon().MINIMAP_TILES -- the real ones
+            local p = ns.FromAtlas(ax, ay)
+            assert.are.equal(2991, p.c)
+            assert.near(3100, p.x, 1e-6)
+            assert.near(1450, p.y, 1e-6)
+            for k in pairs(ns.MINIMAP_TILES[2991]) do
+                local x, y = ns.TileCorner(math.floor(k / 100), k % 100)
+                for _, d in ipairs({ 1, 532 }) do
+                    assert.are.equal(2991, ns.FromAtlas(ns.ToAtlas(ns.Point(2991, x - d, y - d))).c)
+                end
+            end
+            -- the open sea round it belongs to the old continents, never to the isle
+            assert.are_not.equal(2991, ns.FromAtlas(ax - 6000, ay).c)
+        end)
+
         it("lays the world's map under the tiles, and cuts the open sea off them", function()
             C_Map.GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
             C_Map.GetMapArtLayerTextures = function()
@@ -296,7 +313,7 @@ describe("Screen", function()
             assert.are.same({ 0, 234 / 256, 0, 156 / 256 }, pieces[12]._set.SetTexCoord) -- the corner, cut short
             assert.near(9895 - 29795, pieces[12].world.x - pieces[12].world.h * pieces[12].world.v, 1e-6)
             local masks = WowMock.FindAll(function(f) return f._kind == "MaskTexture" and f._parent == s.tilesLayer end)
-            assert.are.equal(2, #masks)
+            assert.are.equal(3, #masks) -- Zephras Isle's too
             -- turning with the player, the sea turns with the tiles
             WowMock.facing = 1
             s.controls.heading:Click()

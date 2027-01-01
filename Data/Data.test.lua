@@ -72,6 +72,24 @@ describe("Data", function()
         assert.is_false(ns.IsSteepCell(0, gx, gy))
     end)
 
+    it("has Zephras Isle, a continent of its own that floats: its ground, its roads, the void round it, its docks", function()
+        WowMock.maps[2521] = { name = "Zephras Isle", mapType = 3, c = 2991, top = 4956.25, left = 4231.25, h = 3708.33, w = 5562.5 }
+        StartAddon(ns)
+        assert.is_true(ns.TerrainKnown(2991))
+        assert.are.equal(7198902, ns.MINIMAP_TILES[2991][25 * 100 + 22])
+        local gx, gy = ns.CellOf(1700, 750) -- off the south coast, between the docks
+        assert.is_true(ns.IsSteepCell(2991, gx, gy))
+        local docks = {}
+        for _, d in ipairs(ns.TransportDocks()) do if d.c == 2991 then docks[#docks + 1] = d end end
+        assert.are.equal(2, #docks)
+        -- from one dock to the other: along the coast, not straight over the void
+        local a, b = ns.Point(2991, 1952.1, 1017.1), ns.Point(2991, 1848.3, 569.1)
+        local legs, seconds = ns.Plan(a, b)
+        assert.are.equal(1, #legs)
+        assert.is_true(#legs[1].path > 2)
+        assert.is_true(seconds * ns.TravelSpeed() > ns.Distance(a, b) * 1.5)
+    end)
+
     it("has the minimap tiles of both continents, by FileDataID", function()
         assert.are.equal(204493, ns.MINIMAP_TILES[0][32 * 100 + 48]) -- azeroth/map32_48, Elwynn
         assert.are.equal(208332, ns.MINIMAP_TILES[1][40 * 100 + 28]) -- kalimdor/map40_28, Orgrimmar

@@ -68,16 +68,6 @@ end
 
 ------------------------------------------------------------------------------------------------- the zones
 
--- The zone maps of continent c (uiMapIDs).
-local function zonesOf(c)
-    local continent = ns.CONTINENT_MAPS and ns.CONTINENT_MAPS[c]
-    if not (continent and C_Map.GetMapChildrenInfo) then return {} end
-    local ok, list = pcall(C_Map.GetMapChildrenInfo, continent, Enum.UIMapType.Zone, true)
-    local out = {}
-    for _, info in ipairs(ok and list or {}) do out[#out + 1] = info.mapID end
-    return out
-end
-
 local labelsCache = {}
 -- Where each zone of continent c has its name: { zone = uiMapID, name, x, y (world yards), size (how big it is, to
 -- choose among names that would overlap) }: the middle of its drawn pieces, weighted by their size, or of its map.
@@ -92,7 +82,7 @@ function ns.ZoneLabels(c)
         s.x, s.y, s.area = s.x + p.x * area, s.y + p.y * area, s.area + area
         byMap[map] = s
     end
-    for _, zone in ipairs(zonesOf(c)) do
+    for _, zone in ipairs(ns.ContinentZones(c)) do
         local info = C_Map.GetMapInfo(zone)
         local s = byMap[zone]
         local x, y, size
